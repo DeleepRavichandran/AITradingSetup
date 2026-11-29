@@ -1,0 +1,3021 @@
+{
+ "run": "Head of Desk cycles, 2026-11-29 (cloud session, live arXiv and OpenAlex)",
+ "kind": "REAL external source discovery; SYNTHETIC price data (synthetic_v1): research outcomes say nothing about NSE",
+ "report": {
+  "generated_at": "2026-11-29T17:23:30",
+  "sources": 115,
+  "cards": 38,
+  "cards_by_status": {
+   "rejected": 7,
+   "incomplete": 30,
+   "verification inconclusive": 1
+  },
+  "tasks": {
+   "queued": 0,
+   "running": 0,
+   "done": 26,
+   "failed": 0
+  },
+  "researched": [
+   {
+    "card": "CARD-OP-triple_rsi",
+    "mechanism": "mean_reversion: triple_rsi",
+    "source": null,
+    "title": "triple_rsi",
+    "status": "rejected",
+    "synthetic_data": true,
+    "hypothesis": "triple_rsi"
+   },
+   {
+    "card": "CARD-OP-triple_rsi_no_oversold",
+    "mechanism": "mean_reversion: triple_rsi_no_oversold",
+    "source": null,
+    "title": "triple_rsi_no_oversold",
+    "status": "rejected",
+    "synthetic_data": true,
+    "hypothesis": "triple_rsi_no_oversold"
+   },
+   {
+    "card": "CARD-OP-triple_rsi_no_falling3",
+    "mechanism": "mean_reversion: triple_rsi_no_falling3",
+    "source": null,
+    "title": "triple_rsi_no_falling3",
+    "status": "rejected",
+    "synthetic_data": true,
+    "hypothesis": "triple_rsi_no_falling3"
+   },
+   {
+    "card": "CARD-OP-triple_rsi_no_was_below_60",
+    "mechanism": "mean_reversion: triple_rsi_no_was_below_60",
+    "source": null,
+    "title": "triple_rsi_no_was_below_60",
+    "status": "rejected",
+    "synthetic_data": true,
+    "hypothesis": "triple_rsi_no_was_below_60"
+   },
+   {
+    "card": "CARD-OP-triple_rsi_no_uptrend",
+    "mechanism": "mean_reversion: triple_rsi_no_uptrend",
+    "source": null,
+    "title": "triple_rsi_no_uptrend",
+    "status": "rejected",
+    "synthetic_data": true,
+    "hypothesis": "triple_rsi_no_uptrend"
+   },
+   {
+    "card": "CARD-OP-rsi2_reversion",
+    "mechanism": "mean_reversion: rsi2_reversion",
+    "source": null,
+    "title": "rsi2_reversion",
+    "status": "rejected",
+    "synthetic_data": true,
+    "hypothesis": "rsi2_reversion"
+   },
+   {
+    "card": "CARD-OP-rsi5_plain",
+    "mechanism": "mean_reversion: rsi5_plain",
+    "source": null,
+    "title": "rsi5_plain",
+    "status": "rejected",
+    "synthetic_data": true,
+    "hypothesis": "rsi5_plain"
+   },
+   {
+    "card": "CARD-83f848d1d5bf-moving-average_crossover",
+    "mechanism": "moving-average crossover",
+    "source": "https://doi.org/10.1108/imefm-01-2020-0043",
+    "title": "Trading rules and excess returns: evidence from Turkey",
+    "status": "verification inconclusive",
+    "synthetic_data": true,
+    "hypothesis": "ext_38aac81c61"
+   }
+  ],
+  "next": null,
+  "note": "external claims are hypotheses; a result on synthetic data says nothing about NSE"
+ },
+ "tasks": [
+  {
+   "id": 1,
+   "kind": "plan",
+   "status": "done",
+   "attempts": 1,
+   "payload": {}
+  },
+  {
+   "id": 2,
+   "kind": "scout",
+   "status": "done",
+   "attempts": 1,
+   "payload": {
+    "topic": "breakout_rules",
+    "why": "not searched yet"
+   }
+  },
+  {
+   "id": 3,
+   "kind": "plan",
+   "status": "done",
+   "attempts": 1,
+   "payload": {}
+  },
+  {
+   "id": 4,
+   "kind": "scout",
+   "status": "done",
+   "attempts": 1,
+   "payload": {
+    "topic": "indian_market_anomalies",
+    "why": "not searched yet"
+   }
+  },
+  {
+   "id": 5,
+   "kind": "plan",
+   "status": "done",
+   "attempts": 1,
+   "payload": {}
+  },
+  {
+   "id": 6,
+   "kind": "scout",
+   "status": "done",
+   "attempts": 1,
+   "payload": {
+    "topic": "moving_average_rules",
+    "why": "not searched yet"
+   }
+  },
+  {
+   "id": 7,
+   "kind": "plan",
+   "status": "done",
+   "attempts": 1,
+   "payload": {}
+  },
+  {
+   "id": 8,
+   "kind": "scout",
+   "status": "done",
+   "attempts": 1,
+   "payload": {
+    "topic": "overnight_intraday",
+    "why": "not searched yet"
+   }
+  },
+  {
+   "id": 9,
+   "kind": "plan",
+   "status": "done",
+   "attempts": 1,
+   "payload": {}
+  },
+  {
+   "id": 10,
+   "kind": "scout",
+   "status": "done",
+   "attempts": 1,
+   "payload": {
+    "topic": "rsi_rules",
+    "why": "not searched yet"
+   }
+  },
+  {
+   "id": 11,
+   "kind": "research",
+   "status": "done",
+   "attempts": 1,
+   "payload": {
+    "card": "CARD-83f848d1d5bf-moving-average_crossover"
+   }
+  },
+  {
+   "id": 12,
+   "kind": "plan",
+   "status": "done",
+   "attempts": 1,
+   "payload": {}
+  },
+  {
+   "id": 13,
+   "kind": "scout",
+   "status": "done",
+   "attempts": 1,
+   "payload": {
+    "topic": "short_term_reversal",
+    "why": "not searched yet"
+   }
+  },
+  {
+   "id": 14,
+   "kind": "plan",
+   "status": "done",
+   "attempts": 1,
+   "payload": {}
+  },
+  {
+   "id": 15,
+   "kind": "scout",
+   "status": "done",
+   "attempts": 1,
+   "payload": {
+    "topic": "time_series_momentum",
+    "why": "not searched yet"
+   }
+  },
+  {
+   "id": 16,
+   "kind": "plan",
+   "status": "done",
+   "attempts": 1,
+   "payload": {}
+  },
+  {
+   "id": 17,
+   "kind": "scout",
+   "status": "done",
+   "attempts": 1,
+   "payload": {
+    "topic": "volatility_timing",
+    "why": "not searched yet"
+   }
+  },
+  {
+   "id": 18,
+   "kind": "research",
+   "status": "done",
+   "attempts": 1,
+   "payload": {
+    "card": "CARD-83f848d1d5bf-moving-average_crossover",
+    "why": "re-verify under the 10-entry parity minimum"
+   }
+  },
+  {
+   "id": 19,
+   "kind": "research",
+   "status": "done",
+   "attempts": 1,
+   "payload": {
+    "card": "CARD-OP-triple_rsi"
+   }
+  },
+  {
+   "id": 20,
+   "kind": "research",
+   "status": "done",
+   "attempts": 1,
+   "payload": {
+    "card": "CARD-OP-triple_rsi_no_oversold"
+   }
+  },
+  {
+   "id": 21,
+   "kind": "research",
+   "status": "done",
+   "attempts": 1,
+   "payload": {
+    "card": "CARD-OP-triple_rsi_no_falling3"
+   }
+  },
+  {
+   "id": 22,
+   "kind": "research",
+   "status": "done",
+   "attempts": 1,
+   "payload": {
+    "card": "CARD-OP-triple_rsi_no_was_below_60"
+   }
+  },
+  {
+   "id": 23,
+   "kind": "research",
+   "status": "done",
+   "attempts": 1,
+   "payload": {
+    "card": "CARD-OP-triple_rsi_no_uptrend"
+   }
+  },
+  {
+   "id": 24,
+   "kind": "research",
+   "status": "done",
+   "attempts": 1,
+   "payload": {
+    "card": "CARD-OP-rsi2_reversion"
+   }
+  },
+  {
+   "id": 25,
+   "kind": "research",
+   "status": "done",
+   "attempts": 1,
+   "payload": {
+    "card": "CARD-OP-rsi5_plain"
+   }
+  },
+  {
+   "id": 26,
+   "kind": "plan",
+   "status": "done",
+   "attempts": 1,
+   "payload": {}
+  }
+ ],
+ "cards": [
+  {
+   "id": "CARD-OP-triple_rsi",
+   "research_status": "rejected",
+   "duplicate_of": null,
+   "mechanism": "mean_reversion: triple_rsi",
+   "source": {
+    "provider": "operator",
+    "kind": "operator-supplied",
+    "url": null,
+    "title": "triple_rsi",
+    "authors": [],
+    "published": null,
+    "retrieved_at": "2026-11-29T17:20:13",
+    "venue": null,
+    "licence": "n/a",
+    "query": null
+   },
+   "source_rule": "(rsi5 < 30) and (rsi5 < prev(rsi5) and prev(rsi5) < prev2(rsi5) and prev2(rsi5) < prev3(rsi5)) and (prev3(rsi5) < 60) and (close > sma200) / exit rsi5 > 50 and prev(rsi5) <= 50",
+   "interpretation": "'falling for three consecutive days' = RSI today < yesterday < 2 days ago < 3 days ago",
+   "interpreted": [],
+   "missing": [],
+   "claimed_performance": [
+    "about 90% winning trades (external, unverified)"
+   ],
+   "claim_status": "author's claim; not evidence",
+   "verification": [
+    {
+     "check": "Wilder RSI hand example (reference and library)",
+     "ok": true,
+     "entries_compared": null,
+     "open_at_end_not_compared": null,
+     "symbols": null,
+     "problems": null,
+     "inconclusive": null
+    },
+    {
+     "check": "future-data perturbation",
+     "ok": true,
+     "entries_compared": null,
+     "open_at_end_not_compared": null,
+     "symbols": null,
+     "problems": null,
+     "inconclusive": null
+    },
+    {
+     "check": "entry/exit parity",
+     "ok": true,
+     "entries_compared": 37,
+     "open_at_end_not_compared": 1,
+     "symbols": 4,
+     "problems": [],
+     "inconclusive": null
+    }
+   ],
+   "evidence": {
+    "dev_sharpe": 0.19352880602871395,
+    "validation_sharpe": null,
+    "reasons": [
+     "NO_DEV_EDGE",
+     "COST_FRAGILE",
+     "NOT_BETTER_THAN_RANDOM"
+    ]
+   },
+   "dataset": "synthetic_v1",
+   "synthetic_data": true,
+   "experiment_id": "exp_20261129_172022_1af0"
+  },
+  {
+   "id": "CARD-OP-triple_rsi_no_oversold",
+   "research_status": "rejected",
+   "duplicate_of": null,
+   "mechanism": "mean_reversion: triple_rsi_no_oversold",
+   "source": {
+    "provider": "operator",
+    "kind": "operator-supplied",
+    "url": null,
+    "title": "triple_rsi_no_oversold",
+    "authors": [],
+    "published": null,
+    "retrieved_at": "2026-11-29T17:20:13",
+    "venue": null,
+    "licence": "n/a",
+    "query": null
+   },
+   "source_rule": "(rsi5 < prev(rsi5) and prev(rsi5) < prev2(rsi5) and prev2(rsi5) < prev3(rsi5)) and (prev3(rsi5) < 60) and (close > sma200) / exit rsi5 > 50 and prev(rsi5) <= 50",
+   "interpretation": "'falling for three consecutive days' = RSI today < yesterday < 2 days ago < 3 days ago",
+   "interpreted": [],
+   "missing": [],
+   "claimed_performance": [
+    "about 90% winning trades (external, unverified)"
+   ],
+   "claim_status": "author's claim; not evidence",
+   "verification": [
+    {
+     "check": "Wilder RSI hand example (reference and library)",
+     "ok": true,
+     "entries_compared": null,
+     "open_at_end_not_compared": null,
+     "symbols": null,
+     "problems": null,
+     "inconclusive": null
+    },
+    {
+     "check": "future-data perturbation",
+     "ok": true,
+     "entries_compared": null,
+     "open_at_end_not_compared": null,
+     "symbols": null,
+     "problems": null,
+     "inconclusive": null
+    },
+    {
+     "check": "entry/exit parity",
+     "ok": true,
+     "entries_compared": 38,
+     "open_at_end_not_compared": 1,
+     "symbols": 4,
+     "problems": [],
+     "inconclusive": null
+    }
+   ],
+   "evidence": {
+    "dev_sharpe": -0.5751176871372493,
+    "validation_sharpe": null,
+    "reasons": [
+     "NO_DEV_EDGE",
+     "COST_FRAGILE",
+     "NOT_BETTER_THAN_RANDOM"
+    ]
+   },
+   "dataset": "synthetic_v1",
+   "synthetic_data": true,
+   "experiment_id": "exp_20261129_172047_bd07"
+  },
+  {
+   "id": "CARD-OP-triple_rsi_no_falling3",
+   "research_status": "rejected",
+   "duplicate_of": null,
+   "mechanism": "mean_reversion: triple_rsi_no_falling3",
+   "source": {
+    "provider": "operator",
+    "kind": "operator-supplied",
+    "url": null,
+    "title": "triple_rsi_no_falling3",
+    "authors": [],
+    "published": null,
+    "retrieved_at": "2026-11-29T17:20:13",
+    "venue": null,
+    "licence": "n/a",
+    "query": null
+   },
+   "source_rule": "(rsi5 < 30) and (prev3(rsi5) < 60) and (close > sma200) / exit rsi5 > 50 and prev(rsi5) <= 50",
+   "interpretation": "'falling for three consecutive days' = RSI today < yesterday < 2 days ago < 3 days ago",
+   "interpreted": [],
+   "missing": [],
+   "claimed_performance": [
+    "about 90% winning trades (external, unverified)"
+   ],
+   "claim_status": "author's claim; not evidence",
+   "verification": [
+    {
+     "check": "Wilder RSI hand example (reference and library)",
+     "ok": true,
+     "entries_compared": null,
+     "open_at_end_not_compared": null,
+     "symbols": null,
+     "problems": null,
+     "inconclusive": null
+    },
+    {
+     "check": "future-data perturbation",
+     "ok": true,
+     "entries_compared": null,
+     "open_at_end_not_compared": null,
+     "symbols": null,
+     "problems": null,
+     "inconclusive": null
+    },
+    {
+     "check": "entry/exit parity",
+     "ok": true,
+     "entries_compared": 47,
+     "open_at_end_not_compared": 1,
+     "symbols": 4,
+     "problems": [],
+     "inconclusive": null
+    }
+   ],
+   "evidence": {
+    "dev_sharpe": -0.3249110973217588,
+    "validation_sharpe": null,
+    "reasons": [
+     "NO_DEV_EDGE",
+     "COST_FRAGILE",
+     "NOT_BETTER_THAN_RANDOM"
+    ]
+   },
+   "dataset": "synthetic_v1",
+   "synthetic_data": true,
+   "experiment_id": "exp_20261129_172112_644f"
+  },
+  {
+   "id": "CARD-OP-triple_rsi_no_was_below_60",
+   "research_status": "rejected",
+   "duplicate_of": null,
+   "mechanism": "mean_reversion: triple_rsi_no_was_below_60",
+   "source": {
+    "provider": "operator",
+    "kind": "operator-supplied",
+    "url": null,
+    "title": "triple_rsi_no_was_below_60",
+    "authors": [],
+    "published": null,
+    "retrieved_at": "2026-11-29T17:20:13",
+    "venue": null,
+    "licence": "n/a",
+    "query": null
+   },
+   "source_rule": "(rsi5 < 30) and (rsi5 < prev(rsi5) and prev(rsi5) < prev2(rsi5) and prev2(rsi5) < prev3(rsi5)) and (close > sma200) / exit rsi5 > 50 and prev(rsi5) <= 50",
+   "interpretation": "'falling for three consecutive days' = RSI today < yesterday < 2 days ago < 3 days ago",
+   "interpreted": [],
+   "missing": [],
+   "claimed_performance": [
+    "about 90% winning trades (external, unverified)"
+   ],
+   "claim_status": "author's claim; not evidence",
+   "verification": [
+    {
+     "check": "Wilder RSI hand example (reference and library)",
+     "ok": true,
+     "entries_compared": null,
+     "open_at_end_not_compared": null,
+     "symbols": null,
+     "problems": null,
+     "inconclusive": null
+    },
+    {
+     "check": "future-data perturbation",
+     "ok": true,
+     "entries_compared": null,
+     "open_at_end_not_compared": null,
+     "symbols": null,
+     "problems": null,
+     "inconclusive": null
+    },
+    {
+     "check": "entry/exit parity",
+     "ok": true,
+     "entries_compared": 43,
+     "open_at_end_not_compared": 1,
+     "symbols": 4,
+     "problems": [],
+     "inconclusive": null
+    }
+   ],
+   "evidence": {
+    "dev_sharpe": 0.05567671158908441,
+    "validation_sharpe": null,
+    "reasons": [
+     "NO_DEV_EDGE",
+     "COST_FRAGILE",
+     "NOT_BETTER_THAN_RANDOM"
+    ]
+   },
+   "dataset": "synthetic_v1",
+   "synthetic_data": true,
+   "experiment_id": "exp_20261129_172132_6c79"
+  },
+  {
+   "id": "CARD-OP-triple_rsi_no_uptrend",
+   "research_status": "rejected",
+   "duplicate_of": null,
+   "mechanism": "mean_reversion: triple_rsi_no_uptrend",
+   "source": {
+    "provider": "operator",
+    "kind": "operator-supplied",
+    "url": null,
+    "title": "triple_rsi_no_uptrend",
+    "authors": [],
+    "published": null,
+    "retrieved_at": "2026-11-29T17:20:13",
+    "venue": null,
+    "licence": "n/a",
+    "query": null
+   },
+   "source_rule": "(rsi5 < 30) and (rsi5 < prev(rsi5) and prev(rsi5) < prev2(rsi5) and prev2(rsi5) < prev3(rsi5)) and (prev3(rsi5) < 60) / exit rsi5 > 50 and prev(rsi5) <= 50",
+   "interpretation": "'falling for three consecutive days' = RSI today < yesterday < 2 days ago < 3 days ago",
+   "interpreted": [],
+   "missing": [],
+   "claimed_performance": [
+    "about 90% winning trades (external, unverified)"
+   ],
+   "claim_status": "author's claim; not evidence",
+   "verification": [
+    {
+     "check": "Wilder RSI hand example (reference and library)",
+     "ok": true,
+     "entries_compared": null,
+     "open_at_end_not_compared": null,
+     "symbols": null,
+     "problems": null,
+     "inconclusive": null
+    },
+    {
+     "check": "future-data perturbation",
+     "ok": true,
+     "entries_compared": null,
+     "open_at_end_not_compared": null,
+     "symbols": null,
+     "problems": null,
+     "inconclusive": null
+    },
+    {
+     "check": "entry/exit parity",
+     "ok": true,
+     "entries_compared": 61,
+     "open_at_end_not_compared": 1,
+     "symbols": 4,
+     "problems": [],
+     "inconclusive": null
+    }
+   ],
+   "evidence": {
+    "dev_sharpe": -0.8374819681338488,
+    "validation_sharpe": null,
+    "reasons": [
+     "NO_DEV_EDGE",
+     "COST_FRAGILE",
+     "NOT_BETTER_THAN_RANDOM"
+    ]
+   },
+   "dataset": "synthetic_v1",
+   "synthetic_data": true,
+   "experiment_id": "exp_20261129_172158_b1e0"
+  },
+  {
+   "id": "CARD-OP-rsi2_reversion",
+   "research_status": "rejected",
+   "duplicate_of": null,
+   "mechanism": "mean_reversion: rsi2_reversion",
+   "source": {
+    "provider": "operator",
+    "kind": "operator-supplied",
+    "url": null,
+    "title": "rsi2_reversion",
+    "authors": [],
+    "published": null,
+    "retrieved_at": "2026-11-29T17:20:13",
+    "venue": null,
+    "licence": "n/a",
+    "query": null
+   },
+   "source_rule": "rsi2 < 10 and close > sma200 / exit rsi2 > 50",
+   "interpretation": "'falling for three consecutive days' = RSI today < yesterday < 2 days ago < 3 days ago",
+   "interpreted": [],
+   "missing": [],
+   "claimed_performance": [
+    "about 90% winning trades (external, unverified)"
+   ],
+   "claim_status": "author's claim; not evidence",
+   "verification": [
+    {
+     "check": "Wilder RSI hand example (reference and library)",
+     "ok": true,
+     "entries_compared": null,
+     "open_at_end_not_compared": null,
+     "symbols": null,
+     "problems": null,
+     "inconclusive": null
+    },
+    {
+     "check": "future-data perturbation",
+     "ok": true,
+     "entries_compared": null,
+     "open_at_end_not_compared": null,
+     "symbols": null,
+     "problems": null,
+     "inconclusive": null
+    },
+    {
+     "check": "entry/exit parity",
+     "ok": true,
+     "entries_compared": 80,
+     "open_at_end_not_compared": 0,
+     "symbols": 4,
+     "problems": [],
+     "inconclusive": null
+    }
+   ],
+   "evidence": {
+    "dev_sharpe": -0.39590563316441785,
+    "validation_sharpe": null,
+    "reasons": [
+     "NO_DEV_EDGE",
+     "COST_FRAGILE",
+     "NOT_BETTER_THAN_RANDOM"
+    ]
+   },
+   "dataset": "synthetic_v1",
+   "synthetic_data": true,
+   "experiment_id": "exp_20261129_172219_d5cd"
+  },
+  {
+   "id": "CARD-OP-rsi5_plain",
+   "research_status": "rejected",
+   "duplicate_of": null,
+   "mechanism": "mean_reversion: rsi5_plain",
+   "source": {
+    "provider": "operator",
+    "kind": "operator-supplied",
+    "url": null,
+    "title": "rsi5_plain",
+    "authors": [],
+    "published": null,
+    "retrieved_at": "2026-11-29T17:20:13",
+    "venue": null,
+    "licence": "n/a",
+    "query": null
+   },
+   "source_rule": "rsi5 < 30 / exit rsi5 > 50 and prev(rsi5) <= 50",
+   "interpretation": "'falling for three consecutive days' = RSI today < yesterday < 2 days ago < 3 days ago",
+   "interpreted": [],
+   "missing": [],
+   "claimed_performance": [
+    "about 90% winning trades (external, unverified)"
+   ],
+   "claim_status": "author's claim; not evidence",
+   "verification": [
+    {
+     "check": "Wilder RSI hand example (reference and library)",
+     "ok": true,
+     "entries_compared": null,
+     "open_at_end_not_compared": null,
+     "symbols": null,
+     "problems": null,
+     "inconclusive": null
+    },
+    {
+     "check": "future-data perturbation",
+     "ok": true,
+     "entries_compared": null,
+     "open_at_end_not_compared": null,
+     "symbols": null,
+     "problems": null,
+     "inconclusive": null
+    },
+    {
+     "check": "entry/exit parity",
+     "ok": true,
+     "entries_compared": 92,
+     "open_at_end_not_compared": 1,
+     "symbols": 4,
+     "problems": [],
+     "inconclusive": null
+    }
+   ],
+   "evidence": {
+    "dev_sharpe": -0.7673952416175137,
+    "validation_sharpe": null,
+    "reasons": [
+     "NO_DEV_EDGE",
+     "COST_FRAGILE",
+     "NOT_BETTER_THAN_RANDOM"
+    ]
+   },
+   "dataset": "synthetic_v1",
+   "synthetic_data": true,
+   "experiment_id": "exp_20261129_172235_f6c3"
+  },
+  {
+   "id": "CARD-1126bcb60a67-time-series_momentum",
+   "research_status": "incomplete",
+   "duplicate_of": null,
+   "mechanism": "time-series momentum",
+   "source": {
+    "provider": "OpenAlex",
+    "kind": "article",
+    "url": "https://doi.org/10.2139/ssrn.2089463",
+    "title": "Time Series Momentum",
+    "authors": [
+     "Tobias J. Moskowitz",
+     "Yao Hua Ooi",
+     "Lasse Heje Pedersen"
+    ],
+    "published": "2011-12-12",
+    "retrieved_at": "2026-11-29T17:17:30",
+    "venue": "Journal of Financial Economics",
+    "licence": "cc-by-nc-nd",
+    "query": "time series momentum trading rule equity"
+   },
+   "source_rule": "Time Series Momentum.",
+   "interpretation": null,
+   "interpreted": [],
+   "missing": [
+    "look-back length"
+   ],
+   "claimed_performance": [
+    "A diversified portfolio of time series momentum strategies across all asset classes delivers substantial abnormal returns with little exposure to standard asset pricing factors and performs best during extreme markets."
+   ],
+   "claim_status": "author's claim; not evidence",
+   "verification": [],
+   "evidence": null,
+   "dataset": null,
+   "synthetic_data": null,
+   "experiment_id": null
+  },
+  {
+   "id": "CARD-52a4a4831127-time-series_momentum",
+   "research_status": "incomplete",
+   "duplicate_of": null,
+   "mechanism": "time-series momentum",
+   "source": {
+    "provider": "OpenAlex",
+    "kind": "article",
+    "url": "https://doi.org/10.25560/9131",
+    "title": "Cross-sectional & Time-Series Momentum in Equity & Futures Markets: Trading Strategies & the Role of Correlation Risk",
+    "authors": [
+     "Akindynos-Nikolaos Baltas"
+    ],
+    "published": "2011-11-01",
+    "retrieved_at": "2026-11-29T17:17:30",
+    "venue": null,
+    "licence": "cc-by-nc-nd",
+    "query": "time series momentum trading rule equity"
+   },
+   "source_rule": "Cross-sectional & Time-Series Momentum in Equity & Futures Markets: Trading Strategies & the Role of Correlation Risk.",
+   "interpretation": null,
+   "interpreted": [],
+   "missing": [
+    "look-back length"
+   ],
+   "claimed_performance": [
+    "The purpose of the thesis is to investigate momentum trading strategies in equity and futures markets and to explore the links between momentum profitability and the equity market correlation of the economy.",
+    "Based on this specification, the dependence of momentum profitability on the asset price response to oscillations at various frequencies is explored.",
+    "Cross-sectional momentum profitability is found to be robust to realistic transaction costs and is shown to be optimized in terms of minimising the effects of transaction costs for a 6-month holding horizon."
+   ],
+   "claim_status": "author's claim; not evidence",
+   "verification": [],
+   "evidence": null,
+   "dataset": null,
+   "synthetic_data": null,
+   "experiment_id": null
+  },
+  {
+   "id": "CARD-d34d63793150-moving-average_crossover",
+   "research_status": "incomplete",
+   "duplicate_of": null,
+   "mechanism": "moving-average crossover",
+   "source": {
+    "provider": "OpenAlex",
+    "kind": "article",
+    "url": "https://doi.org/10.1080/14697688.2014.1000951",
+    "title": "Time series momentum trading strategy and autocorrelation amplification",
+    "authors": [
+     "KiHoon Jimmy Hong",
+     "Stephen Satchell"
+    ],
+    "published": "2015-02-24",
+    "retrieved_at": "2026-11-29T17:17:30",
+    "venue": "Quantitative Finance",
+    "licence": "not stated by the source",
+    "query": "time series momentum trading rule equity"
+   },
+   "source_rule": "This paper investigates why general Moving Average (MA) trading rules are widely used by technical analysts and others.",
+   "interpretation": null,
+   "interpreted": [],
+   "missing": [
+    "both moving-average windows"
+   ],
+   "claimed_performance": [],
+   "claim_status": "author's claim; not evidence",
+   "verification": [],
+   "evidence": null,
+   "dataset": null,
+   "synthetic_data": null,
+   "experiment_id": null
+  },
+  {
+   "id": "CARD-d34d63793150-time-series_momentum",
+   "research_status": "incomplete",
+   "duplicate_of": null,
+   "mechanism": "time-series momentum",
+   "source": {
+    "provider": "OpenAlex",
+    "kind": "article",
+    "url": "https://doi.org/10.1080/14697688.2014.1000951",
+    "title": "Time series momentum trading strategy and autocorrelation amplification",
+    "authors": [
+     "KiHoon Jimmy Hong",
+     "Stephen Satchell"
+    ],
+    "published": "2015-02-24",
+    "retrieved_at": "2026-11-29T17:17:30",
+    "venue": "Quantitative Finance",
+    "licence": "not stated by the source",
+    "query": "time series momentum trading rule equity"
+   },
+   "source_rule": "Time series momentum trading strategy and autocorrelation amplification.",
+   "interpretation": null,
+   "interpreted": [],
+   "missing": [
+    "look-back length"
+   ],
+   "claimed_performance": [],
+   "claim_status": "author's claim; not evidence",
+   "verification": [],
+   "evidence": null,
+   "dataset": null,
+   "synthetic_data": null,
+   "experiment_id": null
+  },
+  {
+   "id": "CARD-467a108c8303-time-series_momentum",
+   "research_status": "incomplete",
+   "duplicate_of": null,
+   "mechanism": "time-series momentum",
+   "source": {
+    "provider": "OpenAlex",
+    "kind": "article",
+    "url": "https://doi.org/10.1093/rof/rfw048",
+    "title": "The Trend Is Your Friend: Time-Series Momentum Strategies across Equity and Commodity Markets",
+    "authors": [
+     "Athina Athina Georgopoulou",
+     "Jiaguo (George) Wang"
+    ],
+    "published": "2016-10-12",
+    "retrieved_at": "2026-11-29T17:17:30",
+    "venue": "European Finance Review",
+    "licence": "not stated by the source",
+    "query": "time series momentum trading rule equity"
+   },
+   "source_rule": "The Trend Is Your Friend: Time-Series Momentum Strategies across Equity and Commodity Markets.",
+   "interpretation": null,
+   "interpreted": [],
+   "missing": [
+    "look-back length"
+   ],
+   "claimed_performance": [],
+   "claim_status": "author's claim; not evidence",
+   "verification": [],
+   "evidence": null,
+   "dataset": null,
+   "synthetic_data": null,
+   "experiment_id": null
+  },
+  {
+   "id": "CARD-9cf4742200e8-time-series_momentum",
+   "research_status": "incomplete",
+   "duplicate_of": null,
+   "mechanism": "time-series momentum",
+   "source": {
+    "provider": "OpenAlex",
+    "kind": "article",
+    "url": "https://doi.org/10.1016/j.heliyon.2023.e12989",
+    "title": "Time series momentum: Evidence from the European equity market",
+    "authors": [
+     "Darko B. Vukovic",
+     "Salvatore Ingenito",
+     "Moinak Maiti"
+    ],
+    "published": "2023-01-01",
+    "retrieved_at": "2026-11-29T17:17:30",
+    "venue": "Heliyon",
+    "licence": "cc-by",
+    "query": "time series momentum trading rule equity"
+   },
+   "source_rule": "Time series momentum: Evidence from the European equity market.",
+   "interpretation": null,
+   "interpreted": [],
+   "missing": [
+    "look-back length"
+   ],
+   "claimed_performance": [
+    "The study produces additional evidence on TSM where a significant and persistent market price anomaly enables investors to earn abnormal returns."
+   ],
+   "claim_status": "author's claim; not evidence",
+   "verification": [],
+   "evidence": null,
+   "dataset": null,
+   "synthetic_data": null,
+   "experiment_id": null
+  },
+  {
+   "id": "CARD-2f5f3d7c80b0-time-series_momentum",
+   "research_status": "incomplete",
+   "duplicate_of": null,
+   "mechanism": "time-series momentum",
+   "source": {
+    "provider": "OpenAlex",
+    "kind": "article",
+    "url": "https://doi.org/10.1111/fire.12290",
+    "title": "Bitcoin intraday time series momentum",
+    "authors": [
+     "Dehua Shen",
+     "Andrew Urquhart",
+     "Pengfei Wang"
+    ],
+    "published": "2021-10-26",
+    "retrieved_at": "2026-11-29T17:17:30",
+    "venue": "Financial Review",
+    "licence": "not stated by the source",
+    "query": "time series momentum trading rule equity"
+   },
+   "source_rule": "Bitcoin intraday time series momentum.",
+   "interpretation": null,
+   "interpreted": [],
+   "missing": [
+    "look-back length"
+   ],
+   "claimed_performance": [],
+   "claim_status": "author's claim; not evidence",
+   "verification": [],
+   "evidence": null,
+   "dataset": null,
+   "synthetic_data": null,
+   "experiment_id": null
+  },
+  {
+   "id": "CARD-7e2f35edf7d7-cross-sectional_short-te",
+   "research_status": "incomplete",
+   "duplicate_of": null,
+   "mechanism": "cross-sectional short-term reversal",
+   "source": {
+    "provider": "OpenAlex",
+    "kind": "article",
+    "url": "https://doi.org/10.1111/j.1540-6261.1994.tb04428.x",
+    "title": "Stock Returns Following Large One-Day Declines: Evidence on Short-Term Reversals and Longer-Term Performance",
+    "authors": [
+     "Don R. Cox",
+     "David R. Peterson"
+    ],
+    "published": "1994-03-01",
+    "retrieved_at": "2026-11-29T17:16:54",
+    "venue": "The Journal of Finance",
+    "licence": "not stated by the source",
+    "query": "short-term reversal stock returns"
+   },
+   "source_rule": "Stock Returns Following Large One-Day Declines: Evidence on Short-Term Reversals and Longer-Term Performance.",
+   "interpretation": null,
+   "interpreted": [],
+   "missing": [
+    "cross-sectional ranking is not expressible in the per-stock rule grammar",
+    "holding period"
+   ],
+   "claimed_performance": [],
+   "claim_status": "author's claim; not evidence",
+   "verification": [],
+   "evidence": null,
+   "dataset": null,
+   "synthetic_data": null,
+   "experiment_id": null
+  },
+  {
+   "id": "CARD-dcd7e522a436-cross-sectional_short-te",
+   "research_status": "incomplete",
+   "duplicate_of": null,
+   "mechanism": "cross-sectional short-term reversal",
+   "source": {
+    "provider": "OpenAlex",
+    "kind": "article",
+    "url": "https://openalex.org/W7170008459",
+    "title": "Illiquidity, Transaction Costs, and Abnormal Returns on Contrarian Strategies using Short-term Reversals in the Korean Stock Market",
+    "authors": [
+     "\uc724\ud638\uc911",
+     "\uc870\uc7ac\ud638"
+    ],
+    "published": "2006-12-01",
+    "retrieved_at": "2026-11-29T17:16:54",
+    "venue": "Seoul National University Open Repository (Seoul National University)",
+    "licence": "not stated by the source",
+    "query": "short-term reversal stock returns"
+   },
+   "source_rule": "Illiquidity, Transaction Costs, and Abnormal Returns on Contrarian Strategies using Short-term Reversals in the Korean Stock Market.",
+   "interpretation": null,
+   "interpreted": [],
+   "missing": [
+    "cross-sectional ranking is not expressible in the per-stock rule grammar",
+    "holding period"
+   ],
+   "claimed_performance": [
+    "Illiquidity, Transaction Costs, and Abnormal Returns on Contrarian Strategies using Short-term Reversals in the Korean Stock Market.",
+    "We find that stocks with higher turnover and higher illiquidity show stronger reversals, and that contrarian strategies using stronger reversals generate larger abnormal returns.",
+    "These abnormal returns can be interpreted as compensations paid to liquidity-providers for accommodating liquidity pressures caused by non-informational demands for immediacy."
+   ],
+   "claim_status": "author's claim; not evidence",
+   "verification": [],
+   "evidence": null,
+   "dataset": null,
+   "synthetic_data": null,
+   "experiment_id": null
+  },
+  {
+   "id": "CARD-f4ce6d9a4ba3-cross-sectional_short-te",
+   "research_status": "incomplete",
+   "duplicate_of": null,
+   "mechanism": "cross-sectional short-term reversal",
+   "source": {
+    "provider": "OpenAlex",
+    "kind": "article",
+    "url": "https://doi.org/10.1287/mnsc.2013.1766",
+    "title": "A Closer Look at the Short-Term Return Reversal",
+    "authors": [
+     "Zhi Da",
+     "Qianqiu Liu",
+     "Ernst Schaumburg"
+    ],
+    "published": "2013-09-04",
+    "retrieved_at": "2026-11-29T17:16:54",
+    "venue": "Management Science",
+    "licence": "not stated by the source",
+    "query": "short-term reversal stock returns"
+   },
+   "source_rule": "Importantly, isolating the component of past returns not driven by fundamentals provides a cleaner setting for testing existing theories of short-term reversals.",
+   "interpretation": null,
+   "interpreted": [],
+   "missing": [
+    "cross-sectional ranking is not expressible in the per-stock rule grammar",
+    "holding period"
+   ],
+   "claimed_performance": [],
+   "claim_status": "author's claim; not evidence",
+   "verification": [],
+   "evidence": null,
+   "dataset": null,
+   "synthetic_data": null,
+   "experiment_id": null
+  },
+  {
+   "id": "CARD-1704e48c2cf5-cross-sectional_short-te",
+   "research_status": "incomplete",
+   "duplicate_of": null,
+   "mechanism": "cross-sectional short-term reversal",
+   "source": {
+    "provider": "OpenAlex",
+    "kind": "article",
+    "url": "https://doi.org/10.1016/j.jbankfin.2022.106430",
+    "title": "Short-term reversals, returns to liquidity provision and the costs of immediacy*",
+    "authors": [
+     "Anna Ignashkina",
+     "Kalle Rinne",
+     "Matti Suominen"
+    ],
+    "published": "2022-01-31",
+    "retrieved_at": "2026-11-29T17:16:54",
+    "venue": "Journal of Banking & Finance",
+    "licence": "cc-by",
+    "query": "short-term reversal stock returns"
+   },
+   "source_rule": "Short-term reversals, returns to liquidity provision and the costs of immediacy*.",
+   "interpretation": null,
+   "interpreted": [],
+   "missing": [
+    "cross-sectional ranking is not expressible in the per-stock rule grammar",
+    "holding period"
+   ],
+   "claimed_performance": [],
+   "claim_status": "author's claim; not evidence",
+   "verification": [],
+   "evidence": null,
+   "dataset": null,
+   "synthetic_data": null,
+   "experiment_id": null
+  },
+  {
+   "id": "CARD-91c4701c59b2-cross-sectional_short-te",
+   "research_status": "incomplete",
+   "duplicate_of": null,
+   "mechanism": "cross-sectional short-term reversal",
+   "source": {
+    "provider": "OpenAlex",
+    "kind": "article",
+    "url": "https://doi.org/10.1080/13504851.2022.2115445",
+    "title": "Identifying inconsistency in short-term reversal: evidence from the Chinese stock market",
+    "authors": [
+     "Jiang Lu",
+     "Lanjun Lao"
+    ],
+    "published": "2022-09-02",
+    "retrieved_at": "2026-11-29T17:16:54",
+    "venue": "Applied Economics Letters",
+    "licence": "not stated by the source",
+    "query": "short-term reversal stock returns"
+   },
+   "source_rule": "Identifying inconsistency in short-term reversal: evidence from the Chinese stock market.",
+   "interpretation": null,
+   "interpreted": [],
+   "missing": [
+    "cross-sectional ranking is not expressible in the per-stock rule grammar",
+    "holding period"
+   ],
+   "claimed_performance": [
+    "We study the inconsistency between past return and profitability growth to explore the mispricing explanation for short-term reversal.",
+    "Our empirical results indicate that reversal profits are more concentrated in stocks where past returns are inconsistent with profitability growth.",
+    "Based on our finding, we develop a growth-anchored reversal (GAR) strategy defined as buying past losers with high profitability growth and selling past winners with low growth."
+   ],
+   "claim_status": "author's claim; not evidence",
+   "verification": [],
+   "evidence": null,
+   "dataset": null,
+   "synthetic_data": null,
+   "experiment_id": null
+  },
+  {
+   "id": "CARD-d300da7891a0-cross-sectional_short-te",
+   "research_status": "incomplete",
+   "duplicate_of": null,
+   "mechanism": "cross-sectional short-term reversal",
+   "source": {
+    "provider": "OpenAlex",
+    "kind": "article",
+    "url": "https://doi.org/10.3905/pa.2025.pa647",
+    "title": "Practical Applications of Reversing the Trend of Short-Term Reversal",
+    "authors": [
+     "David C. Blitz",
+     "Bart van der Grient",
+     "Iman Honarvar"
+    ],
+    "published": "2025-02-05",
+    "retrieved_at": "2026-11-29T17:16:54",
+    "venue": "Practical Applications",
+    "licence": "not stated by the source",
+    "query": "short-term reversal stock returns"
+   },
+   "source_rule": "Practical Applications of Reversing the Trend of Short-Term Reversal.",
+   "interpretation": null,
+   "interpreted": [],
+   "missing": [
+    "cross-sectional ranking is not expressible in the per-stock rule grammar",
+    "holding period"
+   ],
+   "claimed_performance": [
+    "Using data from December 1985 to December 2022, the authors found that both the industry-relative and residual enhancements outperformed the generic strategy in terms of risk-adjusted performance.",
+    "They noted that while any stand-alone STR strategy involves high trading costs and may not be profitable, benefits may be achieved by combining STR with other short-term factors."
+   ],
+   "claim_status": "author's claim; not evidence",
+   "verification": [],
+   "evidence": null,
+   "dataset": null,
+   "synthetic_data": null,
+   "experiment_id": null
+  },
+  {
+   "id": "CARD-5c45282f9c64-moving-average_crossover",
+   "research_status": "incomplete",
+   "duplicate_of": null,
+   "mechanism": "moving-average crossover",
+   "source": {
+    "provider": "OpenAlex",
+    "kind": "article",
+    "url": "https://doi.org/10.17485/ijst/2019/v12i26/145117",
+    "title": "The Performance of Exponential Moving Average, Moving Average Convergence-Divergence, Relative Strength Index and Momentum Trading Rules in the Pakistan Stock Market",
+    "authors": [
+     "Salma Khand",
+     "Vivake Anand",
+     "Muhammad Nadeem Qureshi",
+     "Naveeda K. Katper"
+    ],
+    "published": "2019-07-01",
+    "retrieved_at": "2026-11-29T17:16:51",
+    "venue": "Indian Journal of Science and Technology",
+    "licence": "cc-by",
+    "query": "relative strength index trading rule"
+   },
+   "source_rule": "The Performance of Exponential Moving Average, Moving Average Convergence-Divergence, Relative Strength Index and Momentum Trading Rules in the Pakistan Stock Market.",
+   "interpretation": null,
+   "interpreted": [],
+   "missing": [
+    "both moving-average windows"
+   ],
+   "claimed_performance": [
+    "The predictability and profitability of these rules in Pakistan stock market was assessed by using simple t-test and \u201cdouble or out strategy\u201d respectively.",
+    "Nonetheless in the presence of transaction costs, only (1, 50, 1) and (1, 50, 0) variants of EMA, (12, 26, 9) and (8, 17, 9) variants of MACD and both variants of MOM were found to be profitable in Pakistan stock market."
+   ],
+   "claim_status": "author's claim; not evidence",
+   "verification": [],
+   "evidence": null,
+   "dataset": null,
+   "synthetic_data": null,
+   "experiment_id": null
+  },
+  {
+   "id": "CARD-5410cb03b0d5-moving-average_crossover",
+   "research_status": "incomplete",
+   "duplicate_of": null,
+   "mechanism": "moving-average crossover",
+   "source": {
+    "provider": "OpenAlex",
+    "kind": "article",
+    "url": "https://doi.org/10.4038/cbj.v11i1.56",
+    "title": "Testing the Profitability of Technical Trading Rules across Market Cycles: Evidence from India",
+    "authors": [
+     "S. Muruganandan"
+    ],
+    "published": "2020-06-30",
+    "retrieved_at": "2026-11-29T17:16:51",
+    "venue": "Colombo Business Journal International Journal of Theory and Practice",
+    "licence": "cc-by",
+    "query": "relative strength index trading rule"
+   },
+   "source_rule": "This study examines the economic feasibility of technical analysis, such as relative strength index, moving average convergence and divergence in Indian context.",
+   "interpretation": null,
+   "interpreted": [],
+   "missing": [
+    "both moving-average windows"
+   ],
+   "claimed_performance": [
+    "Testing the Profitability of Technical Trading Rules across Market Cycles: Evidence from India.",
+    "However, moving average convergence and divergence trading rules\u2019 sell signal outperformed the unconditional mean return and buy signal mean return, during the Bear market period before deducting transaction cost.",
+    "However, in accordance with the Sharpe ratio, returns generated were not at the level of risk associated in technical trading rules."
+   ],
+   "claim_status": "author's claim; not evidence",
+   "verification": [],
+   "evidence": null,
+   "dataset": null,
+   "synthetic_data": null,
+   "experiment_id": null
+  },
+  {
+   "id": "CARD-bc421890ff59-moving-average_crossover",
+   "research_status": "incomplete",
+   "duplicate_of": null,
+   "mechanism": "moving-average crossover",
+   "source": {
+    "provider": "OpenAlex",
+    "kind": "article",
+    "url": "https://doi.org/10.1186/s40064-015-1334-7",
+    "title": "Performance of technical trading rules: evidence from Southeast Asian stock markets",
+    "authors": [
+     "Piyapas Tharavanij",
+     "Vasan Siraprapasiri",
+     "Kittichai Rajchamaha"
+    ],
+    "published": "2015-09-25",
+    "retrieved_at": "2026-11-29T17:16:51",
+    "venue": "SpringerPlus",
+    "licence": "cc-by",
+    "query": "relative strength index trading rule"
+   },
+   "source_rule": "Trading strategies investigated include Relative Strength Index, Stochastic oscillator, Moving Average Convergence-Divergence, Directional Movement Indicator and On Balance Volume.",
+   "interpretation": null,
+   "interpreted": [],
+   "missing": [
+    "both moving-average windows"
+   ],
+   "claimed_performance": [
+    "This paper examines the profitability of technical trading rules in the five Southeast Asian stock markets.",
+    "Thirdly, even profitable strategies could not reliably predict subsequent market directions.",
+    "They make money from having a higher average profit from profitable trades than an average loss from unprofitable ones."
+   ],
+   "claim_status": "author's claim; not evidence",
+   "verification": [],
+   "evidence": null,
+   "dataset": null,
+   "synthetic_data": null,
+   "experiment_id": null
+  },
+  {
+   "id": "CARD-b66dfb5ec5fc-moving-average_crossover",
+   "research_status": "incomplete",
+   "duplicate_of": null,
+   "mechanism": "moving-average crossover",
+   "source": {
+    "provider": "OpenAlex",
+    "kind": "article",
+    "url": "https://openalex.org/W2807140676",
+    "title": "Forecasting System Approach for Stock Trading with Relative Strength Index and Moving Average Indicator",
+    "authors": [
+     "Yulius Hari",
+     "Lily Puspa Dewi"
+    ],
+    "published": "2018-05-31",
+    "retrieved_at": "2026-11-29T17:16:51",
+    "venue": "Journal of Telecommunication Electronic and Computer Engineering (JTEC)",
+    "licence": "cc-by-nc-nd",
+    "query": "relative strength index trading rule"
+   },
+   "source_rule": "Forecasting System Approach for Stock Trading with Relative Strength Index and Moving Average Indicator.",
+   "interpretation": null,
+   "interpreted": [],
+   "missing": [
+    "both moving-average windows"
+   ],
+   "claimed_performance": [
+    "However, this system cannot predict very exact time and cannot became a standard for profitability, because the volatility of stock price."
+   ],
+   "claim_status": "author's claim; not evidence",
+   "verification": [],
+   "evidence": null,
+   "dataset": null,
+   "synthetic_data": null,
+   "experiment_id": null
+  },
+  {
+   "id": "CARD-42cbe56a376e-moving-average_crossover",
+   "research_status": "incomplete",
+   "duplicate_of": null,
+   "mechanism": "moving-average crossover",
+   "source": {
+    "provider": "OpenAlex",
+    "kind": "article",
+    "url": "https://doi.org/10.3390/jrfm7010001",
+    "title": "Revisiting the Performance of MACD and RSI Oscillators",
+    "authors": [
+     "Terence Tai\u2010Leung Chong",
+     "Wing-Kam Ng",
+     "Venus Khim\u2010Sen Liew"
+    ],
+    "published": "2014-02-26",
+    "retrieved_at": "2026-11-29T17:16:51",
+    "venue": "Journal of risk and financial management",
+    "licence": "cc-by",
+    "query": "relative strength index trading rule"
+   },
+   "source_rule": "Chong and Ng (2008) find that the Moving Average Convergence\u2013Divergence (MACD) and Relative Strength Index (RSI) rules can generate excess return in the London Stock Exchange.",
+   "interpretation": null,
+   "interpreted": [],
+   "missing": [
+    "both moving-average windows"
+   ],
+   "claimed_performance": [
+    "Chong and Ng (2008) find that the Moving Average Convergence\u2013Divergence (MACD) and Relative Strength Index (RSI) rules can generate excess return in the London Stock Exchange.",
+    "It is found that the MACD(12,26,0) and RSI(21,50) rules consistently generate significant abnormal returns in the Milan Comit General and the S&P/TSX Composite Index.",
+    "In addition, the RSI(14,30/70) rule is also profitable in the Dow Jones Industrials Index."
+   ],
+   "claim_status": "author's claim; not evidence",
+   "verification": [],
+   "evidence": null,
+   "dataset": null,
+   "synthetic_data": null,
+   "experiment_id": null
+  },
+  {
+   "id": "CARD-76924d2c8b6c-moving-average_crossover",
+   "research_status": "incomplete",
+   "duplicate_of": null,
+   "mechanism": "moving-average crossover",
+   "source": {
+    "provider": "OpenAlex",
+    "kind": "article",
+    "url": "https://doi.org/10.3844/ajebasp.2010.201.209",
+    "title": "Should Individual Investors Use Technical Trading Rules to Attempt to Beat the Market?",
+    "authors": [
+     "Thomas S. Coe",
+     "Kittipong Laosethaku"
+    ],
+    "published": "2010-03-01",
+    "retrieved_at": "2026-11-29T17:16:51",
+    "venue": "American Journal of Economics and Business Administration",
+    "licence": "cc-by",
+    "query": "relative strength index trading rule"
+   },
+   "source_rule": "Approach: This study looked at four trading rules, namely, the arithmetic moving average, the relative strength index, a stochastic oscillator and its moving average.",
+   "interpretation": null,
+   "interpreted": [],
+   "missing": [
+    "both moving-average windows"
+   ],
+   "claimed_performance": [],
+   "claim_status": "author's claim; not evidence",
+   "verification": [],
+   "evidence": null,
+   "dataset": null,
+   "synthetic_data": null,
+   "experiment_id": null
+  },
+  {
+   "id": "CARD-83f848d1d5bf-moving-average_crossover",
+   "research_status": "verification inconclusive",
+   "duplicate_of": null,
+   "mechanism": "moving-average crossover",
+   "source": {
+    "provider": "OpenAlex",
+    "kind": "article",
+    "url": "https://doi.org/10.1108/imefm-01-2020-0043",
+    "title": "Trading rules and excess returns: evidence from Turkey",
+    "authors": [
+     "Massoud Metghalchi",
+     "Nazif Durmaz",
+     "Peggy A. Cloninger",
+     "Kamvar Farahbod"
+    ],
+    "published": "2021-02-01",
+    "retrieved_at": "2026-11-29T17:16:51",
+    "venue": "International Journal of Islamic and Middle Eastern Finance and Management",
+    "licence": "not stated by the source",
+    "query": "relative strength index trading rule"
+   },
+   "source_rule": "Findings For the small-cap index, some TTRs \u2013 including the famous Golden Cross, when the 50-day moving average rises above 200-day moving average \u2013 produced net annual excess returns (NAERs) over the B&H strategy, for the entire period and each sub-period, after accounting for risk and transaction costs.",
+   "interpretation": "buy when SMA(50) crosses above SMA(200); sell when it falls below (long-only, daily bars)",
+   "interpreted": [
+    "exit: SMA(fast) below SMA(slow), the standard definition of an SMA trading rule; the source sentence states only the entry"
+   ],
+   "missing": [],
+   "claimed_performance": [
+    "Trading rules and excess returns: evidence from Turkey.",
+    "Purpose This paper aims to investigate popular technical trading rules (TTRs) applied to the FTSE Turkish all-cap and small-cap indexes from September 23, 2003 to August 9, 2019 to determine rules that produce net excess returns over the Buy-and-Hold strategy (B&H).",
+    "Findings For the small-cap index, some TTRs \u2013 including the famous Golden Cross, when the 50-day moving average rises above 200-day moving average \u2013 produced net annual excess returns (NAERs) over the B&H strategy, for the entire period and each sub-period, after accounting for risk and transaction costs."
+   ],
+   "claim_status": "author's claim; not evidence",
+   "verification": [
+    {
+     "check": "Wilder RSI hand example (reference and library)",
+     "ok": true,
+     "entries_compared": null,
+     "open_at_end_not_compared": null,
+     "symbols": null,
+     "problems": null,
+     "inconclusive": null
+    },
+    {
+     "check": "future-data perturbation",
+     "ok": true,
+     "entries_compared": null,
+     "open_at_end_not_compared": null,
+     "symbols": null,
+     "problems": null,
+     "inconclusive": null
+    },
+    {
+     "check": "entry/exit parity",
+     "ok": false,
+     "entries_compared": 6,
+     "open_at_end_not_compared": 8,
+     "symbols": 50,
+     "problems": [
+      "only 6 entries to compare on 50 symbols (needs 10)"
+     ],
+     "inconclusive": true
+    }
+   ],
+   "evidence": {
+    "dev_sharpe": 0.10782848377448938,
+    "validation_sharpe": null,
+    "reasons": [
+     "TOO_FEW_TRADES",
+     "NO_DEV_EDGE",
+     "NOT_BETTER_THAN_RANDOM"
+    ]
+   },
+   "dataset": "synthetic_v1",
+   "synthetic_data": true,
+   "experiment_id": "exp_20261129_171722_f7cf"
+  },
+  {
+   "id": "CARD-9cdffcb9490a-moving-average_crossover",
+   "research_status": "incomplete",
+   "duplicate_of": null,
+   "mechanism": "moving-average crossover",
+   "source": {
+    "provider": "arXiv",
+    "kind": "preprint",
+    "url": "http://arxiv.org/abs/1504.04254v1",
+    "title": "Profitability of simple technical trading rules of Chinese stock exchange indexes",
+    "authors": [
+     "Hong Zhu",
+     "Zhi-Qiang Jiang",
+     "Sai-Ping Li",
+     "Wei-Xing Zhou"
+    ],
+    "published": "2015-04-15",
+    "retrieved_at": "2026-11-29T17:16:48",
+    "venue": "arXiv",
+    "licence": "arXiv default licence (non-exclusive distribution); quote, do not republish",
+    "query": "moving average crossover trading rule profitability"
+   },
+   "source_rule": "We here investigate the profitability of moving average (MA) and trading range break (TRB) rules by using the Shanghai Stock Exchange Composite Index (SHCI) from May 21, 1992 through December 31, 2013 and Shenzhen Stock Exchange Composite Index (SZCI) from April 3, 1991 through December 31, 2013.",
+   "interpretation": null,
+   "interpreted": [],
+   "missing": [
+    "both moving-average windows"
+   ],
+   "claimed_performance": [
+    "Profitability of simple technical trading rules of Chinese stock exchange indexes.",
+    "Although technical trading rules have been widely used by practitioners in financial markets, their profitability still remains controversial.",
+    "We here investigate the profitability of moving average (MA) and trading range break (TRB) rules by using the Shanghai Stock Exchange Composite Index (SHCI) from May 21, 1992 through December 31, 2013 and Shenzhen Stock Exchange Composite Index (SZCI) from April 3, 1991 through December 31, 2013."
+   ],
+   "claim_status": "author's claim; not evidence",
+   "verification": [],
+   "evidence": null,
+   "dataset": null,
+   "synthetic_data": null,
+   "experiment_id": null
+  },
+  {
+   "id": "CARD-8fadb5445dec-moving-average_crossover",
+   "research_status": "incomplete",
+   "duplicate_of": null,
+   "mechanism": "moving-average crossover",
+   "source": {
+    "provider": "arXiv",
+    "kind": "preprint",
+    "url": "http://arxiv.org/abs/1907.00212v1",
+    "title": "Detailed study of a moving average trading rule",
+    "authors": [
+     "Fernando F. Ferreira",
+     "A. Christian Silva",
+     "Ju-Yi Yen"
+    ],
+    "published": "2019-06-29",
+    "retrieved_at": "2026-11-29T17:16:48",
+    "venue": "arXiv",
+    "licence": "arXiv default licence (non-exclusive distribution); quote, do not republish",
+    "query": "moving average crossover trading rule profitability"
+   },
+   "source_rule": "Detailed study of a moving average trading rule.",
+   "interpretation": null,
+   "interpreted": [],
+   "missing": [
+    "both moving-average windows"
+   ],
+   "claimed_performance": [
+    "Our study reports short, medium and long term effects by looking at the Sharpe ratio (SR).",
+    "We calculate the Sharpe ratio of our trading rule as a function of the probability distribution function of the underlying traded asset and compare it with data."
+   ],
+   "claim_status": "author's claim; not evidence",
+   "verification": [],
+   "evidence": null,
+   "dataset": null,
+   "synthetic_data": null,
+   "experiment_id": null
+  },
+  {
+   "id": "CARD-3818f9e4ff7e-moving-average_crossover",
+   "research_status": "incomplete",
+   "duplicate_of": null,
+   "mechanism": "moving-average crossover",
+   "source": {
+    "provider": "OpenAlex",
+    "kind": "article",
+    "url": "https://doi.org/10.1080/1540496x.2015.1087785",
+    "title": "Performance of Moving Average Trading Rules in a Volatile Stock Market: The Russian Evidence",
+    "authors": [
+     "Pasi Luukka",
+     "Eero J. P\u00e4t\u00e4ri",
+     "\u0415\u043b\u0435\u043d\u0430 \u0410\u043d\u0430\u0442\u043e\u043b\u044c\u0435\u0432\u043d\u0430 \u0424\u0435\u0434\u043e\u0440\u043e\u0432\u0430",
+     "Tatiana Garanina"
+    ],
+    "published": "2015-10-27",
+    "retrieved_at": "2026-11-29T17:16:49",
+    "venue": "Emerging Markets Finance and Trade",
+    "licence": "not stated by the source",
+    "query": "moving average crossover trading rule profitability"
+   },
+   "source_rule": "Performance of Moving Average Trading Rules in a Volatile Stock Market: The Russian Evidence.",
+   "interpretation": null,
+   "interpreted": [],
+   "missing": [
+    "both moving-average windows"
+   ],
+   "claimed_performance": [
+    "This article examines the profitability of dual moving average crossover (DMAC) trading strategies in the Russian stock market over the 2003\u201312 period.",
+    "The results show that the best trading strategies of the in-sample period can also outperform their benchmark portfolio during the subsequent out-of-sample period.",
+    "Moreover, the outperformance of the best DMAC strategies is mostly attributable to their superior performance during bearish periods and, particularly, during stock market crashes."
+   ],
+   "claim_status": "author's claim; not evidence",
+   "verification": [],
+   "evidence": null,
+   "dataset": null,
+   "synthetic_data": null,
+   "experiment_id": null
+  },
+  {
+   "id": "CARD-91f4144e07e9-moving-average_crossover",
+   "research_status": "incomplete",
+   "duplicate_of": null,
+   "mechanism": "moving-average crossover",
+   "source": {
+    "provider": "OpenAlex",
+    "kind": "article",
+    "url": "https://doi.org/10.1016/s2212-5671(15)01512-9",
+    "title": "The Sensitivity of Moving Average Trading Rules Performance with Respect to Methodological Assumptions",
+    "authors": [
+     "Adrian Zoicas\u2010Ienciu"
+    ],
+    "published": "2015-01-01",
+    "retrieved_at": "2026-11-29T17:16:49",
+    "venue": "Procedia Economics and Finance",
+    "licence": "cc-by-nc-nd",
+    "query": "moving average crossover trading rule profitability"
+   },
+   "source_rule": "The Sensitivity of Moving Average Trading Rules Performance with Respect to Methodological Assumptions.",
+   "interpretation": null,
+   "interpreted": [],
+   "missing": [
+    "both moving-average windows"
+   ],
+   "claimed_performance": [
+    "Based on a price of 2,942 observations characterizing the Bucharest Stock Exchange, we ran simulations for 5,670 different trading rules and we found that particular approaches of the trading rule consistently leads to different results, approaches which are more or less prone to boost the rule's profitability.",
+    "For example, using a two element space of investment decision will always outperform a three element one mainly because of the heavy trading commission fees generated by more frequently changing the investment exposures."
+   ],
+   "claim_status": "author's claim; not evidence",
+   "verification": [],
+   "evidence": null,
+   "dataset": null,
+   "synthetic_data": null,
+   "experiment_id": null
+  },
+  {
+   "id": "CARD-0091d12588d2-moving-average_crossover",
+   "research_status": "incomplete",
+   "duplicate_of": null,
+   "mechanism": "moving-average crossover",
+   "source": {
+    "provider": "OpenAlex",
+    "kind": "article",
+    "url": "https://doi.org/10.1080/13504851.2016.1186788",
+    "title": "The anatomy of returns from moving average trading rules in the Russian stock market",
+    "authors": [
+     "Eero J. P\u00e4t\u00e4ri",
+     "Pasi Luukka",
+     "\u0415\u043b\u0435\u043d\u0430 \u0410\u043d\u0430\u0442\u043e\u043b\u044c\u0435\u0432\u043d\u0430 \u0424\u0435\u0434\u043e\u0440\u043e\u0432\u0430",
+     "Tatiana Garanina"
+    ],
+    "published": "2016-06-05",
+    "retrieved_at": "2026-11-29T17:16:49",
+    "venue": "Applied Economics Letters",
+    "licence": "not stated by the source",
+    "query": "moving average crossover trading rule profitability"
+   },
+   "source_rule": "The anatomy of returns from moving average trading rules in the Russian stock market.",
+   "interpretation": null,
+   "interpreted": [],
+   "missing": [
+    "both moving-average windows"
+   ],
+   "claimed_performance": [
+    "This paper examines the profitability of index trading strategies that are based on dual moving average crossover (DMAC) rules in the Russian stock market over the 2003\u20132012 period.",
+    "The results show that the best trading strategies of the in-sample period can outperform buy-and-hold strategy during the subsequent out-of-sample period, although with low statistical significance.",
+    "Moreover, the decomposition of the full-sample-period performance into separate bull- and bear-period performances shows that the outperformance of the best past index trading strategies over is mostly attributable to the fact that they managed to stay mostly out of the stock market during a dramatic crash caused by the global financial crisis."
+   ],
+   "claim_status": "author's claim; not evidence",
+   "verification": [],
+   "evidence": null,
+   "dataset": null,
+   "synthetic_data": null,
+   "experiment_id": null
+  },
+  {
+   "id": "CARD-eb34a0596a5e-moving-average_crossover",
+   "research_status": "incomplete",
+   "duplicate_of": null,
+   "mechanism": "moving-average crossover",
+   "source": {
+    "provider": "OpenAlex",
+    "kind": "article",
+    "url": "https://doi.org/10.29121/ijoest.v6.i1.2022.271",
+    "title": "COMPARATIVE STUDY OF HYBRID STRATEGIES WITH MOVING AVERAGE CROSSOVER",
+    "authors": [
+     "Maitri Panchal",
+     "Ravi Gor"
+    ],
+    "published": "2022-02-16",
+    "retrieved_at": "2026-11-29T17:16:49",
+    "venue": "International Journal of Engineering Science Technologies",
+    "licence": "cc-by",
+    "query": "moving average crossover trading rule profitability"
+   },
+   "source_rule": "COMPARATIVE STUDY OF HYBRID STRATEGIES WITH MOVING AVERAGE CROSSOVER.",
+   "interpretation": null,
+   "interpreted": [],
+   "missing": [
+    "both moving-average windows"
+   ],
+   "claimed_performance": [
+    "Also, we check the profitability of these strategies in different market conditions and demonstrate on NSE data through R-Programming."
+   ],
+   "claim_status": "author's claim; not evidence",
+   "verification": [],
+   "evidence": null,
+   "dataset": null,
+   "synthetic_data": null,
+   "experiment_id": null
+  },
+  {
+   "id": "CARD-294734086a3e-moving-average_crossover",
+   "research_status": "incomplete",
+   "duplicate_of": null,
+   "mechanism": "moving-average crossover",
+   "source": {
+    "provider": "OpenAlex",
+    "kind": "article",
+    "url": "https://doi.org/10.71097/ijsat.v17.i1.10536",
+    "title": "Event-driven Automated Equity Trading using Simple Moving Average (SMA) Crossovers Integrated in Proximal Policy Optimization (PPO) Algorithm",
+    "authors": [
+     "Soumick Adhikary",
+     "Wasim Qureshi",
+     "Ayush Kumar",
+     "Nandini Kumari"
+    ],
+    "published": "2026-03-21",
+    "retrieved_at": "2026-11-29T17:16:49",
+    "venue": "International Journal on Science and Technology",
+    "licence": "cc-by-sa",
+    "query": "moving average crossover trading rule profitability"
+   },
+   "source_rule": "Event-driven Automated Equity Trading using Simple Moving Average (SMA) Crossovers Integrated in Proximal Policy Optimization (PPO) Algorithm.",
+   "interpretation": null,
+   "interpreted": [],
+   "missing": [
+    "both moving-average windows"
+   ],
+   "claimed_performance": [
+    "The benchmark equity experimental analysis shows that the proposed hybrid framework has better performance in terms of profitability, lower drawdown risk, and strategy stability than the conventional rule-based SMA strategies."
+   ],
+   "claim_status": "author's claim; not evidence",
+   "verification": [],
+   "evidence": null,
+   "dataset": null,
+   "synthetic_data": null,
+   "experiment_id": null
+  },
+  {
+   "id": "CARD-b29e9596a90f-moving-average_crossover",
+   "research_status": "incomplete",
+   "duplicate_of": null,
+   "mechanism": "moving-average crossover",
+   "source": {
+    "provider": "OpenAlex",
+    "kind": "article",
+    "url": "https://doi.org/10.46977/apjmt.2023.v03i04.004",
+    "title": "Simple Moving Average (SMA) Crossover Strategy with Buy Sell Indicator",
+    "authors": [
+     "Sabyasachi Mazumder",
+     "Sayan Neogy",
+     "Sahana Das"
+    ],
+    "published": "2023-01-01",
+    "retrieved_at": "2026-11-29T17:16:49",
+    "venue": "Asia\u2010Pacific Journal of Management and Technology",
+    "licence": "cc-by-nc",
+    "query": "moving average crossover trading rule profitability"
+   },
+   "source_rule": "Simple Moving Average (SMA) Crossover Strategy with Buy Sell Indicator.",
+   "interpretation": null,
+   "interpreted": [],
+   "missing": [
+    "both moving-average windows"
+   ],
+   "claimed_performance": [
+    "The study investigates the potential profitability of the strategy by backtesting it on historical price data for various financial instruments."
+   ],
+   "claim_status": "author's claim; not evidence",
+   "verification": [],
+   "evidence": null,
+   "dataset": null,
+   "synthetic_data": null,
+   "experiment_id": null
+  },
+  {
+   "id": "CARD-d06ef3401192-moving-average_crossover",
+   "research_status": "incomplete",
+   "duplicate_of": null,
+   "mechanism": "moving-average crossover",
+   "source": {
+    "provider": "OpenAlex",
+    "kind": "article",
+    "url": "https://openalex.org/W7217500030",
+    "title": "THE PROFITABILITY OF TECHNICAL ANALYSIS DURING VOLATILE PERIODS IN THE SOUTH AFRICAN FINANCIAL MARKETS",
+    "authors": [
+     "Mohube Ngoato Ramaube",
+     "Indrani O\u2019 Leary-Govender",
+     "Jordy Bolton"
+    ],
+    "published": "2023-06-15",
+    "retrieved_at": "2026-11-29T17:16:49",
+    "venue": "International Journal of Economics and Finance Studies",
+    "licence": "not stated by the source",
+    "query": "moving average crossover trading rule profitability"
+   },
+   "source_rule": "The dual moving average crossover and relative strength index were applied to the FTSE/JSE Top 40 Index from 2007 to 2019 to investigate this.",
+   "interpretation": null,
+   "interpreted": [],
+   "missing": [
+    "both moving-average windows"
+   ],
+   "claimed_performance": [
+    "THE PROFITABILITY OF TECHNICAL ANALYSIS DURING VOLATILE PERIODS IN THE SOUTH AFRICAN FINANCIAL MARKETS.",
+    "Using regression analysis, the relationship between the returns of each technical trading rule and market volatility was determined, and the results indicate that there is little to no correlation between market volatility and the profitability of these trading rules."
+   ],
+   "claim_status": "author's claim; not evidence",
+   "verification": [],
+   "evidence": null,
+   "dataset": null,
+   "synthetic_data": null,
+   "experiment_id": null
+  },
+  {
+   "id": "CARD-2110982a6328-moving-average_crossover",
+   "research_status": "incomplete",
+   "duplicate_of": null,
+   "mechanism": "moving-average crossover",
+   "source": {
+    "provider": "arXiv",
+    "kind": "preprint",
+    "url": "http://arxiv.org/abs/1401.1888v2",
+    "title": "Dynamical Models of Stock Prices Based on Technical Trading Rules Part I: The Models",
+    "authors": [
+     "Li-Xin Wang"
+    ],
+    "published": "2014-01-09",
+    "retrieved_at": "2026-11-29T17:16:46",
+    "venue": "arXiv",
+    "licence": "arXiv default licence (non-exclusive distribution); quote, do not republish",
+    "query": "price breakout channel trading rule"
+   },
+   "source_rule": "We transform a wide variety of technical trading rules into fuzzy systems, including moving average rules, support and resistance rules, trend line rules, big buyer, big seller and manipulator rules, band and stop rules, and volume and relative strength rules.",
+   "interpretation": null,
+   "interpreted": [],
+   "missing": [
+    "both moving-average windows"
+   ],
+   "claimed_performance": [],
+   "claim_status": "author's claim; not evidence",
+   "verification": [],
+   "evidence": null,
+   "dataset": null,
+   "synthetic_data": null,
+   "experiment_id": null
+  },
+  {
+   "id": "CARD-0daa3a9666aa-moving-average_crossover",
+   "research_status": "incomplete",
+   "duplicate_of": null,
+   "mechanism": "moving-average crossover",
+   "source": {
+    "provider": "OpenAlex",
+    "kind": "article",
+    "url": "https://doi.org/10.1038/s41598-025-06885-y",
+    "title": "RCSAN residual enhanced channel spatial attention network for stock price forecasting",
+    "authors": [
+     "WenJie Sun",
+     "Ziyang Liu",
+     "ChunHong Yuan",
+     "Xiang Zhou",
+     "YuTing Pei",
+     "Cui Wei"
+    ],
+    "published": "2025-07-01",
+    "retrieved_at": "2026-11-29T17:16:46",
+    "venue": "Scientific Reports",
+    "licence": "cc-by-nc-nd",
+    "query": "price breakout channel trading rule"
+   },
+   "source_rule": "In practical applications, R-CSAN's outputs can be integrated into quantitative trading strategies including breakout trading, moving average crossover signals, and portfolio allocation optimization, providing a new paradigm for robust prediction in highly volatile markets.",
+   "interpretation": null,
+   "interpreted": [],
+   "missing": [
+    "both moving-average windows"
+   ],
+   "claimed_performance": [
+    "Experiments conducted on four cross-market stock datasets, including Amazon, Maotai, Ping An, and Vanke, demonstrate that R-CSAN significantly outperforms not only traditional baseline models such as ARIMA, LSTM, and CNN-LSTM, but also recent Transformer-based approaches like Informer, Autoformer, and iTransformer on metrics including RMSE, MAE, MAPE, [Formula: see text], and return on investment."
+   ],
+   "claim_status": "author's claim; not evidence",
+   "verification": [],
+   "evidence": null,
+   "dataset": null,
+   "synthetic_data": null,
+   "experiment_id": null
+  }
+ ],
+ "sources": [
+  {
+   "provider": "arXiv",
+   "url": "http://arxiv.org/abs/2304.04676v2",
+   "title": "Adjust factor with volatility model using MAXFLAT low-pass filter and construct portfolio in China A share market",
+   "published": "2023-03-29",
+   "licence": "arXiv default licence (non-exclusive distribution); quote, do not republish",
+   "query": "volatility managed portfolio timing",
+   "flags": []
+  },
+  {
+   "provider": "arXiv",
+   "url": "http://arxiv.org/abs/2105.08139v2",
+   "title": "Optimal Portfolio with Power Utility of Absolute and Relative Wealth",
+   "published": "2021-05-17",
+   "licence": "arXiv default licence (non-exclusive distribution); quote, do not republish",
+   "query": "volatility managed portfolio timing",
+   "flags": []
+  },
+  {
+   "provider": "arXiv",
+   "url": "http://arxiv.org/abs/2305.01642v1",
+   "title": "Construct sparse portfolio with mutual fund's favourite stocks in China A share market",
+   "published": "2023-04-24",
+   "licence": "arXiv default licence (non-exclusive distribution); quote, do not republish",
+   "query": "volatility managed portfolio timing",
+   "flags": []
+  },
+  {
+   "provider": "arXiv",
+   "url": "http://arxiv.org/abs/1505.05491v2",
+   "title": "Portfolio Optimization",
+   "published": "2015-05-19",
+   "licence": "arXiv default licence (non-exclusive distribution); quote, do not republish",
+   "query": "volatility managed portfolio timing",
+   "flags": []
+  },
+  {
+   "provider": "arXiv",
+   "url": "http://arxiv.org/abs/1603.06050v5",
+   "title": "Tukey's transformational ladder for portfolio management",
+   "published": "2016-03-19",
+   "licence": "arXiv default licence (non-exclusive distribution); quote, do not republish",
+   "query": "volatility managed portfolio timing",
+   "flags": []
+  },
+  {
+   "provider": "arXiv",
+   "url": "http://arxiv.org/abs/1910.13960v5",
+   "title": "Cross-validated covariance estimators for high-dimensional minimum-variance portfolios",
+   "published": "2019-10-30",
+   "licence": "arXiv default licence (non-exclusive distribution); quote, do not republish",
+   "query": "volatility managed portfolio timing",
+   "flags": []
+  },
+  {
+   "provider": "arXiv",
+   "url": "http://arxiv.org/abs/1910.11840v1",
+   "title": "Sparsity and Stability for Minimum-Variance Portfolios",
+   "published": "2019-10-25",
+   "licence": "arXiv default licence (non-exclusive distribution); quote, do not republish",
+   "query": "volatility managed portfolio timing",
+   "flags": []
+  },
+  {
+   "provider": "arXiv",
+   "url": "http://arxiv.org/abs/2407.10175v1",
+   "title": "Low Volatility Stock Portfolio Through High Dimensional Bayesian Cointegration",
+   "published": "2024-07-14",
+   "licence": "arXiv default licence (non-exclusive distribution); quote, do not republish",
+   "query": "volatility managed portfolio timing",
+   "flags": []
+  },
+  {
+   "provider": "OpenAlex",
+   "url": "https://doi.org/10.1080/00036846.2025.2540610",
+   "title": "Oil market volatility-managed portfolios: evidence from hedge fund hedging and timing skills",
+   "published": "2025-08-04",
+   "licence": "not stated by the source",
+   "query": "volatility managed portfolio timing",
+   "flags": []
+  },
+  {
+   "provider": "OpenAlex",
+   "url": "https://doi.org/10.1111/jofi.12513",
+   "title": "Volatility\u2010Managed Portfolios",
+   "published": "2017-05-15",
+   "licence": "not stated by the source",
+   "query": "volatility managed portfolio timing",
+   "flags": []
+  },
+  {
+   "provider": "OpenAlex",
+   "url": "https://doi.org/10.1111/jofi.13395",
+   "title": "A Multifactor Perspective on Volatility\u2010Managed Portfolios",
+   "published": "2024-10-27",
+   "licence": "cc-by",
+   "query": "volatility managed portfolio timing",
+   "flags": []
+  },
+  {
+   "provider": "OpenAlex",
+   "url": "https://openalex.org/W7217236635",
+   "title": "Is there an edge in volatility-managed portfolios? If so, where is it?",
+   "published": "2026-07-02",
+   "licence": "not stated by the source",
+   "query": "volatility managed portfolio timing",
+   "flags": []
+  },
+  {
+   "provider": "OpenAlex",
+   "url": "https://doi.org/10.3905/jpm.2025.1.804",
+   "title": "Beyond Volatility Timing: The Hidden Power of Target Timing in Portfolio Management",
+   "published": "2025-12-25",
+   "licence": "not stated by the source",
+   "query": "volatility managed portfolio timing",
+   "flags": []
+  },
+  {
+   "provider": "OpenAlex",
+   "url": "https://doi.org/10.1137/19m1291674",
+   "title": "A Sparse Learning Approach to Relative-Volatility-Managed Portfolio Selection",
+   "published": "2021-01-01",
+   "licence": "not stated by the source",
+   "query": "volatility managed portfolio timing",
+   "flags": []
+  },
+  {
+   "provider": "OpenAlex",
+   "url": "https://doi.org/10.3905/jpm.2019.1.107",
+   "title": "Volatility-Managed Portfolio: Does It Really Work?",
+   "published": "2019-09-17",
+   "licence": "not stated by the source",
+   "query": "volatility managed portfolio timing",
+   "flags": []
+  },
+  {
+   "provider": "OpenAlex",
+   "url": "https://doi.org/10.3905/jpm.2023.1.569",
+   "title": "Range-Based Volatility Timing",
+   "published": "2023-12-06",
+   "licence": "not stated by the source",
+   "query": "volatility managed portfolio timing",
+   "flags": []
+  },
+  {
+   "provider": "operator",
+   "url": null,
+   "title": "triple_rsi",
+   "published": null,
+   "licence": "n/a",
+   "query": null,
+   "flags": []
+  },
+  {
+   "provider": "operator",
+   "url": null,
+   "title": "triple_rsi_no_oversold",
+   "published": null,
+   "licence": "n/a",
+   "query": null,
+   "flags": []
+  },
+  {
+   "provider": "operator",
+   "url": null,
+   "title": "triple_rsi_no_falling3",
+   "published": null,
+   "licence": "n/a",
+   "query": null,
+   "flags": []
+  },
+  {
+   "provider": "operator",
+   "url": null,
+   "title": "triple_rsi_no_was_below_60",
+   "published": null,
+   "licence": "n/a",
+   "query": null,
+   "flags": []
+  },
+  {
+   "provider": "operator",
+   "url": null,
+   "title": "triple_rsi_no_uptrend",
+   "published": null,
+   "licence": "n/a",
+   "query": null,
+   "flags": []
+  },
+  {
+   "provider": "operator",
+   "url": null,
+   "title": "rsi2_reversion",
+   "published": null,
+   "licence": "n/a",
+   "query": null,
+   "flags": []
+  },
+  {
+   "provider": "operator",
+   "url": null,
+   "title": "rsi5_plain",
+   "published": null,
+   "licence": "n/a",
+   "query": null,
+   "flags": []
+  },
+  {
+   "provider": "arXiv",
+   "url": "http://arxiv.org/abs/1902.03714v1",
+   "title": "Hawkes processes for credit indices time series analysis: How random are trades arrival times?",
+   "published": "2019-02-11",
+   "licence": "arXiv default licence (non-exclusive distribution); quote, do not republish",
+   "query": "time series momentum trading rule equity",
+   "flags": []
+  },
+  {
+   "provider": "arXiv",
+   "url": "http://arxiv.org/abs/2201.08283v1",
+   "title": "Lead-lag detection and network clustering for multivariate time series with an application to the US equity market",
+   "published": "2022-01-20",
+   "licence": "arXiv default licence (non-exclusive distribution); quote, do not republish",
+   "query": "time series momentum trading rule equity",
+   "flags": []
+  },
+  {
+   "provider": "OpenAlex",
+   "url": "https://doi.org/10.2139/ssrn.2089463",
+   "title": "Time Series Momentum",
+   "published": "2011-12-12",
+   "licence": "cc-by-nc-nd",
+   "query": "time series momentum trading rule equity",
+   "flags": []
+  },
+  {
+   "provider": "OpenAlex",
+   "url": "https://doi.org/10.25560/9131",
+   "title": "Cross-sectional & Time-Series Momentum in Equity & Futures Markets: Trading Strategies & the Role of Correlation Risk",
+   "published": "2011-11-01",
+   "licence": "cc-by-nc-nd",
+   "query": "time series momentum trading rule equity",
+   "flags": []
+  },
+  {
+   "provider": "OpenAlex",
+   "url": "https://doi.org/10.1080/14697688.2014.1000951",
+   "title": "Time series momentum trading strategy and autocorrelation amplification",
+   "published": "2015-02-24",
+   "licence": "not stated by the source",
+   "query": "time series momentum trading rule equity",
+   "flags": []
+  },
+  {
+   "provider": "OpenAlex",
+   "url": "https://doi.org/10.1093/rof/rfw048",
+   "title": "The Trend Is Your Friend: Time-Series Momentum Strategies across Equity and Commodity Markets",
+   "published": "2016-10-12",
+   "licence": "not stated by the source",
+   "query": "time series momentum trading rule equity",
+   "flags": []
+  },
+  {
+   "provider": "OpenAlex",
+   "url": "https://doi.org/10.52399/001c.27004",
+   "title": "The Profitability of Momentum Trading Strategies in the Irish Equity Market",
+   "published": "2010-12-31",
+   "licence": "cc-by-nc",
+   "query": "time series momentum trading rule equity",
+   "flags": []
+  },
+  {
+   "provider": "OpenAlex",
+   "url": "https://doi.org/10.1016/j.heliyon.2023.e12989",
+   "title": "Time series momentum: Evidence from the European equity market",
+   "published": "2023-01-01",
+   "licence": "cc-by",
+   "query": "time series momentum trading rule equity",
+   "flags": []
+  },
+  {
+   "provider": "OpenAlex",
+   "url": "https://doi.org/10.1111/fire.12290",
+   "title": "Bitcoin intraday time series momentum",
+   "published": "2021-10-26",
+   "licence": "not stated by the source",
+   "query": "time series momentum trading rule equity",
+   "flags": []
+  },
+  {
+   "provider": "OpenAlex",
+   "url": "https://doi.org/10.1111/j.1540-6288.2007.00159.x",
+   "title": "Reconcilable Differences: Momentum Trading by Institutions",
+   "published": "2007-01-11",
+   "licence": "not stated by the source",
+   "query": "time series momentum trading rule equity",
+   "flags": []
+  },
+  {
+   "provider": "arXiv",
+   "url": "http://arxiv.org/abs/1809.08416v2",
+   "title": "Tail probabilities for short-term returns on stocks",
+   "published": "2018-09-22",
+   "licence": "arXiv default licence (non-exclusive distribution); quote, do not republish",
+   "query": "short-term reversal stock returns",
+   "flags": []
+  },
+  {
+   "provider": "arXiv",
+   "url": "http://arxiv.org/abs/2507.01964v1",
+   "title": "Forecasting Nigerian Equity Stock Returns Using Long Short-Term Memory Technique",
+   "published": "2025-05-27",
+   "licence": "arXiv default licence (non-exclusive distribution); quote, do not republish",
+   "query": "short-term reversal stock returns",
+   "flags": []
+  },
+  {
+   "provider": "arXiv",
+   "url": "http://arxiv.org/abs/physics/0205053v2",
+   "title": "A Quantum Approach to Stock Price Fluctuations",
+   "published": "2002-05-20",
+   "licence": "arXiv default licence (non-exclusive distribution); quote, do not republish",
+   "query": "short-term reversal stock returns",
+   "flags": []
+  },
+  {
+   "provider": "arXiv",
+   "url": "http://arxiv.org/abs/2409.08282v3",
+   "title": "LSR-IGRU: Stock Trend Prediction Based on Long Short-Term Relationships and Improved GRU",
+   "published": "2024-08-26",
+   "licence": "arXiv default licence (non-exclusive distribution); quote, do not republish",
+   "query": "short-term reversal stock returns",
+   "flags": []
+  },
+  {
+   "provider": "arXiv",
+   "url": "http://arxiv.org/abs/1408.3728v1",
+   "title": "Maximum Entropy Production Principle for Stock Returns",
+   "published": "2014-08-16",
+   "licence": "arXiv default licence (non-exclusive distribution); quote, do not republish",
+   "query": "short-term reversal stock returns",
+   "flags": []
+  },
+  {
+   "provider": "OpenAlex",
+   "url": "https://doi.org/10.1111/j.1540-6261.1994.tb04428.x",
+   "title": "Stock Returns Following Large One-Day Declines: Evidence on Short-Term Reversals and Longer-Term Performance",
+   "published": "1994-03-01",
+   "licence": "not stated by the source",
+   "query": "short-term reversal stock returns",
+   "flags": []
+  },
+  {
+   "provider": "OpenAlex",
+   "url": "https://openalex.org/W7170008459",
+   "title": "Illiquidity, Transaction Costs, and Abnormal Returns on Contrarian Strategies using Short-term Reversals in the Korean Stock Market",
+   "published": "2006-12-01",
+   "licence": "not stated by the source",
+   "query": "short-term reversal stock returns",
+   "flags": []
+  },
+  {
+   "provider": "OpenAlex",
+   "url": "https://doi.org/10.1287/mnsc.2013.1766",
+   "title": "A Closer Look at the Short-Term Return Reversal",
+   "published": "2013-09-04",
+   "licence": "not stated by the source",
+   "query": "short-term reversal stock returns",
+   "flags": []
+  },
+  {
+   "provider": "OpenAlex",
+   "url": "https://doi.org/10.1093/rof/rfu029",
+   "title": "Short-Term Trading and Stock Return Anomalies: Momentum, Reversal, and Share Issuance",
+   "published": "2014-07-17",
+   "licence": "not stated by the source",
+   "query": "short-term reversal stock returns",
+   "flags": []
+  },
+  {
+   "provider": "OpenAlex",
+   "url": "https://doi.org/10.1016/j.jbankfin.2022.106430",
+   "title": "Short-term reversals, returns to liquidity provision and the costs of immediacy*",
+   "published": "2022-01-31",
+   "licence": "cc-by",
+   "query": "short-term reversal stock returns",
+   "flags": []
+  },
+  {
+   "provider": "OpenAlex",
+   "url": "https://doi.org/10.1080/13504851.2022.2115445",
+   "title": "Identifying inconsistency in short-term reversal: evidence from the Chinese stock market",
+   "published": "2022-09-02",
+   "licence": "not stated by the source",
+   "query": "short-term reversal stock returns",
+   "flags": []
+  },
+  {
+   "provider": "OpenAlex",
+   "url": "https://doi.org/10.3905/pa.2025.pa647",
+   "title": "Practical Applications of Reversing the Trend of Short-Term Reversal",
+   "published": "2025-02-05",
+   "licence": "not stated by the source",
+   "query": "short-term reversal stock returns",
+   "flags": []
+  },
+  {
+   "provider": "OpenAlex",
+   "url": "https://doi.org/10.1111/j.1540-6261.2010.01573.x",
+   "title": "Intraday Patterns in the Cross\u2010section of Stock Returns",
+   "published": "2010-07-15",
+   "licence": "not stated by the source",
+   "query": "short-term reversal stock returns",
+   "flags": []
+  },
+  {
+   "provider": "arXiv",
+   "url": "http://arxiv.org/abs/1412.5558v1",
+   "title": "Backtest of Trading Systems on Candle Charts",
+   "published": "2014-12-17",
+   "licence": "arXiv default licence (non-exclusive distribution); quote, do not republish",
+   "query": "relative strength index trading rule",
+   "flags": []
+  },
+  {
+   "provider": "OpenAlex",
+   "url": "https://doi.org/10.17485/ijst/2019/v12i26/145117",
+   "title": "The Performance of Exponential Moving Average, Moving Average Convergence-Divergence, Relative Strength Index and Momentum Trading Rules in the Pakistan Stock Market",
+   "published": "2019-07-01",
+   "licence": "cc-by",
+   "query": "relative strength index trading rule",
+   "flags": []
+  },
+  {
+   "provider": "OpenAlex",
+   "url": "https://doi.org/10.4038/cbj.v11i1.56",
+   "title": "Testing the Profitability of Technical Trading Rules across Market Cycles: Evidence from India",
+   "published": "2020-06-30",
+   "licence": "cc-by",
+   "query": "relative strength index trading rule",
+   "flags": []
+  },
+  {
+   "provider": "OpenAlex",
+   "url": "https://doi.org/10.1186/s40064-015-1334-7",
+   "title": "Performance of technical trading rules: evidence from Southeast Asian stock markets",
+   "published": "2015-09-25",
+   "licence": "cc-by",
+   "query": "relative strength index trading rule",
+   "flags": []
+  },
+  {
+   "provider": "OpenAlex",
+   "url": "https://openalex.org/W2807140676",
+   "title": "Forecasting System Approach for Stock Trading with Relative Strength Index and Moving Average Indicator",
+   "published": "2018-05-31",
+   "licence": "cc-by-nc-nd",
+   "query": "relative strength index trading rule",
+   "flags": []
+  },
+  {
+   "provider": "OpenAlex",
+   "url": "https://openalex.org/W3034249691",
+   "title": "USAGE OF RELATIVE STRENGTH INDEX ON LESS ACTIVELY TRADED CURRENCY PAIRS",
+   "published": "2018-01-01",
+   "licence": "cc-by",
+   "query": "relative strength index trading rule",
+   "flags": []
+  },
+  {
+   "provider": "OpenAlex",
+   "url": "https://doi.org/10.3390/jrfm7010001",
+   "title": "Revisiting the Performance of MACD and RSI Oscillators",
+   "published": "2014-02-26",
+   "licence": "cc-by",
+   "query": "relative strength index trading rule",
+   "flags": []
+  },
+  {
+   "provider": "OpenAlex",
+   "url": "https://doi.org/10.3844/ajebasp.2010.201.209",
+   "title": "Should Individual Investors Use Technical Trading Rules to Attempt to Beat the Market?",
+   "published": "2010-03-01",
+   "licence": "cc-by",
+   "query": "relative strength index trading rule",
+   "flags": []
+  },
+  {
+   "provider": "OpenAlex",
+   "url": "https://doi.org/10.1108/imefm-01-2020-0043",
+   "title": "Trading rules and excess returns: evidence from Turkey",
+   "published": "2021-02-01",
+   "licence": "not stated by the source",
+   "query": "relative strength index trading rule",
+   "flags": []
+  },
+  {
+   "provider": "arXiv",
+   "url": "http://arxiv.org/abs/2010.01727v1",
+   "title": "Strikingly Suspicious Overnight and Intraday Returns",
+   "published": "2020-10-05",
+   "licence": "arXiv default licence (non-exclusive distribution); quote, do not republish",
+   "query": "overnight intraday return decomposition stocks",
+   "flags": []
+  },
+  {
+   "provider": "arXiv",
+   "url": "http://arxiv.org/abs/0906.3841v2",
+   "title": "Model for Non-Gaussian Intraday Stock Returns",
+   "published": "2009-06-21",
+   "licence": "arXiv default licence (non-exclusive distribution); quote, do not republish",
+   "query": "overnight intraday return decomposition stocks",
+   "flags": []
+  },
+  {
+   "provider": "arXiv",
+   "url": "http://arxiv.org/abs/2507.04481v1",
+   "title": "Does Overnight News Explain Overnight Returns?",
+   "published": "2025-07-06",
+   "licence": "arXiv default licence (non-exclusive distribution); quote, do not republish",
+   "query": "overnight intraday return decomposition stocks",
+   "flags": []
+  },
+  {
+   "provider": "arXiv",
+   "url": "http://arxiv.org/abs/1611.03110v1",
+   "title": "Asynchronous ADRs: Overnight vs Intraday Returns and Trading Strategies",
+   "published": "2016-10-29",
+   "licence": "arXiv default licence (non-exclusive distribution); quote, do not republish",
+   "query": "overnight intraday return decomposition stocks",
+   "flags": []
+  },
+  {
+   "provider": "arXiv",
+   "url": "http://arxiv.org/abs/physics/0511101v1",
+   "title": "Scaling and memory of intraday volatility return intervals in stock market",
+   "published": "2005-11-11",
+   "licence": "arXiv default licence (non-exclusive distribution); quote, do not republish",
+   "query": "overnight intraday return decomposition stocks",
+   "flags": []
+  },
+  {
+   "provider": "arXiv",
+   "url": "http://arxiv.org/abs/1005.3535v1",
+   "title": "Intraday Patterns in the Cross-section of Stock Returns",
+   "published": "2010-05-19",
+   "licence": "arXiv default licence (non-exclusive distribution); quote, do not republish",
+   "query": "overnight intraday return decomposition stocks",
+   "flags": []
+  },
+  {
+   "provider": "arXiv",
+   "url": "http://arxiv.org/abs/0903.0993v1",
+   "title": "Statistical analysis of the overnight and daytime return",
+   "published": "2009-03-05",
+   "licence": "arXiv default licence (non-exclusive distribution); quote, do not republish",
+   "query": "overnight intraday return decomposition stocks",
+   "flags": []
+  },
+  {
+   "provider": "arXiv",
+   "url": "http://arxiv.org/abs/1410.5513v2",
+   "title": "4-Factor Model for Overnight Returns",
+   "published": "2014-10-21",
+   "licence": "arXiv default licence (non-exclusive distribution); quote, do not republish",
+   "query": "overnight intraday return decomposition stocks",
+   "flags": []
+  },
+  {
+   "provider": "OpenAlex",
+   "url": "https://doi.org/10.3389/fenvs.2022.927420",
+   "title": "The Pricing of ESG: Evidence From Overnight Return and Intraday Return",
+   "published": "2022-07-05",
+   "licence": "cc-by",
+   "query": "overnight intraday return decomposition stocks",
+   "flags": []
+  },
+  {
+   "provider": "OpenAlex",
+   "url": "https://doi.org/10.3389/fenrg.2021.807881",
+   "title": "Overnight-Intraday Mispricing of Chinese Energy Stocks: A View from Financial Anomalies",
+   "published": "2022-02-25",
+   "licence": "cc-by",
+   "query": "overnight intraday return decomposition stocks",
+   "flags": []
+  },
+  {
+   "provider": "OpenAlex",
+   "url": "https://doi.org/10.1046/j.1540-6261.2003.00609.x",
+   "title": "Intraday Price Formation in U.S. Equity Index Markets",
+   "published": "2003-11-07",
+   "licence": "not stated by the source",
+   "query": "overnight intraday return decomposition stocks",
+   "flags": []
+  },
+  {
+   "provider": "OpenAlex",
+   "url": "https://doi.org/10.25675/3.023663",
+   "title": "Inference for cumulative intraday return curves",
+   "published": "2018-01-01",
+   "licence": "not stated by the source",
+   "query": "overnight intraday return decomposition stocks",
+   "flags": []
+  },
+  {
+   "provider": "OpenAlex",
+   "url": "https://openalex.org/W1531680306",
+   "title": "Exploiting intraday and overnight price variation for daily VaR prediction",
+   "published": "2012-12-18",
+   "licence": "not stated by the source",
+   "query": "overnight intraday return decomposition stocks",
+   "flags": []
+  },
+  {
+   "provider": "OpenAlex",
+   "url": "https://doi.org/10.1093/jjfinec/nbad005",
+   "title": "Volatility Forecasting with Machine Learning and Intraday Commonality",
+   "published": "2023-03-20",
+   "licence": "cc-by",
+   "query": "overnight intraday return decomposition stocks",
+   "flags": []
+  },
+  {
+   "provider": "OpenAlex",
+   "url": "https://doi.org/10.54097/6c5gq238",
+   "title": "Can Intraday Return Reversals Predict Future Stock Returns?",
+   "published": "2024-03-05",
+   "licence": "cc-by-nc",
+   "query": "overnight intraday return decomposition stocks",
+   "flags": []
+  },
+  {
+   "provider": "OpenAlex",
+   "url": "https://doi.org/10.1093/jjfinec/nbae014",
+   "title": "Exploiting Intraday Decompositions in Realized Volatility Forecasting: A Forecast Reconciliation Approach",
+   "published": "2024-06-27",
+   "licence": "cc-by",
+   "query": "overnight intraday return decomposition stocks",
+   "flags": []
+  },
+  {
+   "provider": "arXiv",
+   "url": "http://arxiv.org/abs/1504.04254v1",
+   "title": "Profitability of simple technical trading rules of Chinese stock exchange indexes",
+   "published": "2015-04-15",
+   "licence": "arXiv default licence (non-exclusive distribution); quote, do not republish",
+   "query": "moving average crossover trading rule profitability",
+   "flags": []
+  },
+  {
+   "provider": "arXiv",
+   "url": "http://arxiv.org/abs/1907.00212v1",
+   "title": "Detailed study of a moving average trading rule",
+   "published": "2019-06-29",
+   "licence": "arXiv default licence (non-exclusive distribution); quote, do not republish",
+   "query": "moving average crossover trading rule profitability",
+   "flags": []
+  },
+  {
+   "provider": "arXiv",
+   "url": "http://arxiv.org/abs/2506.11921v1",
+   "title": "Dynamic Grid Trading Strategy: From Zero Expectation to Market Outperformance",
+   "published": "2025-06-13",
+   "licence": "arXiv default licence (non-exclusive distribution); quote, do not republish",
+   "query": "moving average crossover trading rule profitability",
+   "flags": []
+  },
+  {
+   "provider": "arXiv",
+   "url": "http://arxiv.org/abs/1710.07470v1",
+   "title": "Profitability of simple stationary technical trading rules with high-frequency data of Chinese Index Futures",
+   "published": "2017-10-20",
+   "licence": "arXiv default licence (non-exclusive distribution); quote, do not republish",
+   "query": "moving average crossover trading rule profitability",
+   "flags": []
+  },
+  {
+   "provider": "OpenAlex",
+   "url": "https://openalex.org/W2528997654",
+   "title": "Modified Moving-average Crossover Trading Strategy: Evidence in Malaysia Equity Market",
+   "published": "2016-10-01",
+   "licence": "cc-by",
+   "query": "moving average crossover trading rule profitability",
+   "flags": []
+  },
+  {
+   "provider": "OpenAlex",
+   "url": "https://doi.org/10.1080/1540496x.2015.1087785",
+   "title": "Performance of Moving Average Trading Rules in a Volatile Stock Market: The Russian Evidence",
+   "published": "2015-10-27",
+   "licence": "not stated by the source",
+   "query": "moving average crossover trading rule profitability",
+   "flags": []
+  },
+  {
+   "provider": "OpenAlex",
+   "url": "https://doi.org/10.1016/s2212-5671(15)01512-9",
+   "title": "The Sensitivity of Moving Average Trading Rules Performance with Respect to Methodological Assumptions",
+   "published": "2015-01-01",
+   "licence": "cc-by-nc-nd",
+   "query": "moving average crossover trading rule profitability",
+   "flags": []
+  },
+  {
+   "provider": "OpenAlex",
+   "url": "https://doi.org/10.1080/13504851.2016.1186788",
+   "title": "The anatomy of returns from moving average trading rules in the Russian stock market",
+   "published": "2016-06-05",
+   "licence": "not stated by the source",
+   "query": "moving average crossover trading rule profitability",
+   "flags": []
+  },
+  {
+   "provider": "OpenAlex",
+   "url": "https://doi.org/10.29121/ijoest.v6.i1.2022.271",
+   "title": "COMPARATIVE STUDY OF HYBRID STRATEGIES WITH MOVING AVERAGE CROSSOVER",
+   "published": "2022-02-16",
+   "licence": "cc-by",
+   "query": "moving average crossover trading rule profitability",
+   "flags": []
+  },
+  {
+   "provider": "OpenAlex",
+   "url": "https://doi.org/10.71097/ijsat.v17.i1.10536",
+   "title": "Event-driven Automated Equity Trading using Simple Moving Average (SMA) Crossovers Integrated in Proximal Policy Optimization (PPO) Algorithm",
+   "published": "2026-03-21",
+   "licence": "cc-by-sa",
+   "query": "moving average crossover trading rule profitability",
+   "flags": []
+  },
+  {
+   "provider": "OpenAlex",
+   "url": "https://doi.org/10.46977/apjmt.2023.v03i04.004",
+   "title": "Simple Moving Average (SMA) Crossover Strategy with Buy Sell Indicator",
+   "published": "2023-01-01",
+   "licence": "cc-by-nc",
+   "query": "moving average crossover trading rule profitability",
+   "flags": []
+  },
+  {
+   "provider": "OpenAlex",
+   "url": "https://openalex.org/W7217500030",
+   "title": "THE PROFITABILITY OF TECHNICAL ANALYSIS DURING VOLATILE PERIODS IN THE SOUTH AFRICAN FINANCIAL MARKETS",
+   "published": "2023-06-15",
+   "licence": "not stated by the source",
+   "query": "moving average crossover trading rule profitability",
+   "flags": []
+  },
+  {
+   "provider": "arXiv",
+   "url": "http://arxiv.org/abs/physics/0605247v1",
+   "title": "The Power (Law) of Indian Markets: Analysing NSE and BSE trading statistics",
+   "published": "2006-05-29",
+   "licence": "arXiv default licence (non-exclusive distribution); quote, do not republish",
+   "query": "Indian stock market anomaly NSE",
+   "flags": []
+  },
+  {
+   "provider": "arXiv",
+   "url": "http://arxiv.org/abs/2012.01160v1",
+   "title": "A Study on the Efficiency of the Indian Stock Market",
+   "published": "2020-12-02",
+   "licence": "arXiv default licence (non-exclusive distribution); quote, do not republish",
+   "query": "Indian stock market anomaly NSE",
+   "flags": []
+  },
+  {
+   "provider": "arXiv",
+   "url": "http://arxiv.org/abs/0909.0418v3",
+   "title": "World stock market: more sizeable trend reversal likely in February/March 2010",
+   "published": "2009-09-02",
+   "licence": "arXiv default licence (non-exclusive distribution); quote, do not republish",
+   "query": "Indian stock market anomaly NSE",
+   "flags": []
+  },
+  {
+   "provider": "arXiv",
+   "url": "http://arxiv.org/abs/1603.01580v2",
+   "title": "Cross-response in correlated financial markets: individual stocks",
+   "published": "2016-03-04",
+   "licence": "arXiv default licence (non-exclusive distribution); quote, do not republish",
+   "query": "Indian stock market anomaly NSE",
+   "flags": []
+  },
+  {
+   "provider": "arXiv",
+   "url": "http://arxiv.org/abs/1510.03704v1",
+   "title": "Is the Indian Stock Market efficient - A comprehensive study of Bombay Stock Exchange Indices",
+   "published": "2015-10-10",
+   "licence": "arXiv default licence (non-exclusive distribution); quote, do not republish",
+   "query": "Indian stock market anomaly NSE",
+   "flags": []
+  },
+  {
+   "provider": "arXiv",
+   "url": "http://arxiv.org/abs/1903.05322v1",
+   "title": "Stylized facts of the Indian Stock Market",
+   "published": "2019-03-13",
+   "licence": "arXiv default licence (non-exclusive distribution); quote, do not republish",
+   "query": "Indian stock market anomaly NSE",
+   "flags": []
+  },
+  {
+   "provider": "arXiv",
+   "url": "http://arxiv.org/abs/0704.2115v1",
+   "title": "Uncovering the Internal Structure of the Indian Financial Market: Cross-correlation behavior in the NSE",
+   "published": "2007-04-17",
+   "licence": "arXiv default licence (non-exclusive distribution); quote, do not republish",
+   "query": "Indian stock market anomaly NSE",
+   "flags": []
+  },
+  {
+   "provider": "arXiv",
+   "url": "http://arxiv.org/abs/2407.14573v7",
+   "title": "Trading Devil Final: Backdoor attack via Stock market and Bayesian Optimization",
+   "published": "2024-07-21",
+   "licence": "arXiv default licence (non-exclusive distribution); quote, do not republish",
+   "query": "Indian stock market anomaly NSE",
+   "flags": []
+  },
+  {
+   "provider": "OpenAlex",
+   "url": "https://openalex.org/W2300968678",
+   "title": "The Calendar Anomalies in Indian Stock Market: A Special Reference to NSE",
+   "published": "2013-06-21",
+   "licence": "not stated by the source",
+   "query": "Indian stock market anomaly NSE",
+   "flags": []
+  },
+  {
+   "provider": "OpenAlex",
+   "url": "https://doi.org/10.21013/jmss.v4.n1.p6",
+   "title": "An Investigation of Low Volatility Anomaly in Indian Stock Market",
+   "published": "2016-07-25",
+   "licence": "cc-by-nc",
+   "query": "Indian stock market anomaly NSE",
+   "flags": []
+  },
+  {
+   "provider": "OpenAlex",
+   "url": "https://openalex.org/W7217230347",
+   "title": "Day of the Week Effect Anomaly and Efficiency: A Recent Study on Indian Stock Market: The absence of the 'Day of the Week Effect' anomaly and the weak form of efficiency in the Indian stock market",
+   "published": "2019-05-01",
+   "licence": "not stated by the source",
+   "query": "Indian stock market anomaly NSE",
+   "flags": []
+  },
+  {
+   "provider": "OpenAlex",
+   "url": "https://doi.org/10.57017/ajelg.v1.i2(2).01",
+   "title": "Structural Breaks and Market Anomalies in Indian Stock Markets during Catastrophic Periods",
+   "published": "2025-10-01",
+   "licence": "cc-by",
+   "query": "Indian stock market anomaly NSE",
+   "flags": []
+  },
+  {
+   "provider": "OpenAlex",
+   "url": "https://doi.org/10.62656/sijss.v24i3.2410",
+   "title": "Herding and Noise Trading: Unraveling Market Anomalies in The Indian Stock Market",
+   "published": "2026-06-30",
+   "licence": "cc-by-nc-nd",
+   "query": "Indian stock market anomaly NSE",
+   "flags": []
+  },
+  {
+   "provider": "OpenAlex",
+   "url": "https://doi.org/10.21863/jcar/2015.4.3and4.012",
+   "title": "Seasonality in Momentum Profits: Evidence from the Indian Stock Market",
+   "published": "2015-01-01",
+   "licence": "not stated by the source",
+   "query": "Indian stock market anomaly NSE",
+   "flags": []
+  },
+  {
+   "provider": "OpenAlex",
+   "url": "https://doi.org/10.13164/trends.2021.37.27",
+   "title": "Post-Earning Announcement Drift and Value-Glamour Anomalies in NSE Listed Firms",
+   "published": "2021-06-30",
+   "licence": "not stated by the source",
+   "query": "Indian stock market anomaly NSE",
+   "flags": []
+  },
+  {
+   "provider": "OpenAlex",
+   "url": "https://openalex.org/W780617599",
+   "title": "An Analysis of Day-Of-The-Week and Intraday Effects in the Indian Stock Market: Evidence from National Stock Exchange",
+   "published": "2014-03-15",
+   "licence": "not stated by the source",
+   "query": "Indian stock market anomaly NSE",
+   "flags": []
+  },
+  {
+   "provider": "arXiv",
+   "url": "http://arxiv.org/abs/2512.15720v1",
+   "title": "Hidden Order in Trades Predicts the Size of Price Moves",
+   "published": "2025-12-02",
+   "licence": "arXiv default licence (non-exclusive distribution); quote, do not republish",
+   "query": "price breakout channel trading rule",
+   "flags": []
+  },
+  {
+   "provider": "arXiv",
+   "url": "http://arxiv.org/abs/1903.11530v2",
+   "title": "Market Dynamics: On Directional Information Derived From (Time, Execution Price, Shares Traded) Transaction Sequences",
+   "published": "2019-03-27",
+   "licence": "arXiv default licence (non-exclusive distribution); quote, do not republish",
+   "query": "price breakout channel trading rule",
+   "flags": []
+  },
+  {
+   "provider": "arXiv",
+   "url": "http://arxiv.org/abs/2610.26324v2",
+   "title": "The Control Layer Behind Rule-Following Agents Trading Across Market Conditions",
+   "published": "2026-10-19",
+   "licence": "arXiv default licence (non-exclusive distribution); quote, do not republish",
+   "query": "price breakout channel trading rule",
+   "flags": []
+  },
+  {
+   "provider": "arXiv",
+   "url": "http://arxiv.org/abs/2611.24845v1",
+   "title": "Vibe-Trading: Towards Agent-Native Trading",
+   "published": "2026-11-18",
+   "licence": "arXiv default licence (non-exclusive distribution); quote, do not republish",
+   "query": "price breakout channel trading rule",
+   "flags": []
+  },
+  {
+   "provider": "arXiv",
+   "url": "http://arxiv.org/abs/1401.1888v2",
+   "title": "Dynamical Models of Stock Prices Based on Technical Trading Rules Part I: The Models",
+   "published": "2014-01-09",
+   "licence": "arXiv default licence (non-exclusive distribution); quote, do not republish",
+   "query": "price breakout channel trading rule",
+   "flags": []
+  },
+  {
+   "provider": "arXiv",
+   "url": "http://arxiv.org/abs/1202.2447v2",
+   "title": "Ensemble properties of high frequency data and intraday trading rules",
+   "published": "2012-02-11",
+   "licence": "arXiv default licence (non-exclusive distribution); quote, do not republish",
+   "query": "price breakout channel trading rule",
+   "flags": []
+  },
+  {
+   "provider": "arXiv",
+   "url": "http://arxiv.org/abs/1912.04492v1",
+   "title": "151 Estrategias de Trading (151 Trading Strategies)",
+   "published": "2019-11-14",
+   "licence": "arXiv default licence (non-exclusive distribution); quote, do not republish",
+   "query": "price breakout channel trading rule",
+   "flags": []
+  },
+  {
+   "provider": "arXiv",
+   "url": "http://arxiv.org/abs/2208.07168v1",
+   "title": "AI for trading strategies",
+   "published": "2022-06-26",
+   "licence": "arXiv default licence (non-exclusive distribution); quote, do not republish",
+   "query": "price breakout channel trading rule",
+   "flags": []
+  },
+  {
+   "provider": "OpenAlex",
+   "url": "https://doi.org/10.12948/issn14531305/23.2.2019.03",
+   "title": "Additional Limit Conditions for Breakout Trading Strategies",
+   "published": "2019-06-30",
+   "licence": "cc-by",
+   "query": "price breakout channel trading rule",
+   "flags": []
+  },
+  {
+   "provider": "OpenAlex",
+   "url": "https://doi.org/10.1111/0022-1082.00163",
+   "title": "Data\u2010Snooping, Technical Trading Rule Performance, and the Bootstrap",
+   "published": "1999-10-01",
+   "licence": "not stated by the source",
+   "query": "price breakout channel trading rule",
+   "flags": []
+  },
+  {
+   "provider": "OpenAlex",
+   "url": "https://doi.org/10.58886/jfi.v6i1.2421",
+   "title": "Do Turtles Have Fat Tails? Donchian Channels and Turtle Trading: The Case of Soybeans",
+   "published": "2008-06-30",
+   "licence": "not stated by the source",
+   "query": "price breakout channel trading rule",
+   "flags": []
+  },
+  {
+   "provider": "OpenAlex",
+   "url": "https://doi.org/10.1016/j.enpol.2018.03.038",
+   "title": "Social enterprise as a potential niche innovation breakout for low carbon transition",
+   "published": "2018-04-06",
+   "licence": "cc-by-nc-nd",
+   "query": "price breakout channel trading rule",
+   "flags": []
+  },
+  {
+   "provider": "OpenAlex",
+   "url": "https://doi.org/10.53907/enpesj.v2i2.173",
+   "title": "Breakout Stocks Identification using Machine Learning Approaches",
+   "published": "2022-12-28",
+   "licence": "cc-by-nc-sa",
+   "query": "price breakout channel trading rule",
+   "flags": []
+  },
+  {
+   "provider": "OpenAlex",
+   "url": "https://doi.org/10.1038/s41598-025-06885-y",
+   "title": "RCSAN residual enhanced channel spatial attention network for stock price forecasting",
+   "published": "2025-07-01",
+   "licence": "cc-by-nc-nd",
+   "query": "price breakout channel trading rule",
+   "flags": []
+  },
+  {
+   "provider": "OpenAlex",
+   "url": "https://doi.org/10.3390/math10010117",
+   "title": "A Review of the Fractal Market Hypothesis for Trading and Market Price Prediction",
+   "published": "2021-12-31",
+   "licence": "cc-by",
+   "query": "price breakout channel trading rule",
+   "flags": []
+  },
+  {
+   "provider": "OpenAlex",
+   "url": "https://doi.org/10.54097/hbem.v10i.7933",
+   "title": "Research on Quantitative Trading Strategies Based on the Turtle Trading Rule",
+   "published": "2023-05-09",
+   "licence": "cc-by-nc",
+   "query": "price breakout channel trading rule",
+   "flags": []
+  }
+ ]
+}

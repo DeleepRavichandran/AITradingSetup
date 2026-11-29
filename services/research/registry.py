@@ -42,6 +42,14 @@ CREATE TABLE IF NOT EXISTS sealed_access (
 CREATE TABLE IF NOT EXISTS audit_log (
   id INTEGER PRIMARY KEY AUTOINCREMENT, created_at TEXT, actor TEXT, action TEXT, detail TEXT);
 CREATE TABLE IF NOT EXISTS kv (k TEXT PRIMARY KEY, v TEXT);
+CREATE TABLE IF NOT EXISTS sources (
+  id TEXT PRIMARY KEY, created_at TEXT, provider TEXT, url TEXT, title TEXT, record TEXT);
+CREATE TABLE IF NOT EXISTS knowledge_cards (
+  id TEXT PRIMARY KEY, created_at TEXT, source_id TEXT, mechanism TEXT, status TEXT, semantic_hash TEXT, hypothesis_id TEXT,
+  duplicate_of TEXT, card TEXT, research_status TEXT, updated_at TEXT);
+CREATE TABLE IF NOT EXISTS desk_tasks (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, created_at TEXT, kind TEXT, payload TEXT, depends_on INTEGER, status TEXT,
+  attempts INTEGER DEFAULT 0, result TEXT, started_at TEXT, finished_at TEXT);
 """
 J = lambda x: json.dumps(x, default=str)
 
@@ -71,6 +79,8 @@ class Registry:
                 self.db.execute("ALTER TABLE sealed_access ADD COLUMN structural_hash TEXT")
             if "window" not in cols:
                 self.db.execute("ALTER TABLE sealed_access ADD COLUMN window TEXT")
+            if "semantic_hash" not in {r[1] for r in self.db.execute("PRAGMA table_info(hypotheses)")}:
+                self.db.execute("ALTER TABLE hypotheses ADD COLUMN semantic_hash TEXT")
             self.db.commit()
 
     # ------------------------------------------------------------------ helpers
@@ -139,7 +149,8 @@ class Registry:
 
     # ------------------------------------------------------------------ hypotheses & code
     def add_hypothesis(self, spec: dict, structural_hash: str, experiment_id: str | None) -> None:
-        self._x("INSERT OR REPLACE INTO hypotheses VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)", (
+        self._x("INSERT OR REPLACE INTO hypotheses(id, created_at, family, statement, falsification, spec, structural_hash, origin, "
+                "parent_id, rationale, status, status_reason, experiment_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)", (
             spec["id"], now(), spec["family"], spec["hypothesis"], spec["falsification"], J(spec), structural_hash,
             spec.get("origin", ""), spec.get("parent_id"), spec.get("rationale", ""), "proposed", "", experiment_id))
 
@@ -154,6 +165,71 @@ class Registry:
     def hypothesis(self, hid: str) -> dict | None:
         r = self._q("SELECT * FROM hypotheses WHERE id = ?", (hid,))
         return r[0] if r else None
+
+    # ------------------------------------------------------------------ external sources and knowledge cards
+    def add_source(self, rec: dict) -> bool:
+        """Store a retrieved source record once (by id = hash of url). Returns True if new."""
+        if self._q("SELECT 1 FROM sources WHERE id = ?", (rec["id"],)):
+            return False
+        self._x("INSERT INTO sources VALUES (?,?,?,?,?,?)", (rec["id"], now(), rec.get("provider"), rec.get("url"), rec.get("title"), J(rec)))
+        return True
+
+    def sources(self, limit: int = 200) -> list[dict]:
+        return [{**json.loads(r["record"]), "stored_at": r["created_at"]} for r in self._q("SELECT * FROM sources ORDER BY created_at DESC LIMIT ?", (limit,))]
+
+    def add_card(self, card_id: str, card: dict, semantic_hash: str | None, duplicate_of: str | None = None) -> bool:
+        if self._q("SELECT 1 FROM knowledge_cards WHERE id = ?", (card_id,)):
+            return False
+        self._x("INSERT INTO knowledge_cards VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+                (card_id, now(), card["source"]["id"], card["mechanism"], card["status"], semantic_hash, None, duplicate_of, J(card),
+                 "duplicate" if duplicate_of else ("incomplete" if card["status"] != "complete" else "queued"), now()))
+        return True
+
+    def update_card(self, card_id: str, **kw) -> None:
+        row = self._q("SELECT card FROM knowledge_cards WHERE id = ?", (card_id,))
+        if not row:
+            return
+        card = json.loads(row[0]["card"])
+        card.update(kw.pop("card_update", {}) or {})
+        sets = ", ".join(f"{k} = ?" for k in kw)
+        self._x(f"UPDATE knowledge_cards SET card = ?, updated_at = ?{', ' + sets if sets else ''} WHERE id = ?",
+                (J(card), now(), *kw.values(), card_id))
+
+    def cards(self, limit: int = 200, research_status: str | None = None) -> list[dict]:
+        q = "SELECT * FROM knowledge_cards" + (" WHERE research_status = ?" if research_status else "") + " ORDER BY created_at DESC LIMIT ?"
+        rows = self._q(q, ((research_status, limit) if research_status else (limit,)))
+        return [{**{k: r[k] for k in r.keys() if k != "card"}, "card": json.loads(r["card"])} for r in rows]
+
+    def semantic_owner(self, semantic_hash: str) -> dict | None:
+        """The earlier hypothesis or card with the same rules (renamed or reworded claims are not new research)."""
+        h = self._q("SELECT id, status FROM hypotheses WHERE semantic_hash = ? ORDER BY created_at LIMIT 1", (semantic_hash,))
+        if h:
+            return {"kind": "hypothesis", "id": h[0]["id"], "status": h[0]["status"]}
+        c = self._q("SELECT id, research_status FROM knowledge_cards WHERE semantic_hash = ? AND duplicate_of IS NULL ORDER BY created_at LIMIT 1",
+                    (semantic_hash,))
+        return {"kind": "card", "id": c[0]["id"], "status": c[0]["research_status"]} if c else None
+
+    def set_semantic_hash(self, hid: str, semantic_hash: str) -> None:
+        self._x("UPDATE hypotheses SET semantic_hash = ? WHERE id = ?", (semantic_hash, hid))
+
+    # ------------------------------------------------------------------ Head of Desk task queue (persistent, resumable)
+    def add_task(self, kind: str, payload: dict, depends_on: int | None = None) -> int:
+        with self._lock:
+            cur = self.db.execute("INSERT INTO desk_tasks(created_at, kind, payload, depends_on, status) VALUES (?,?,?,?,?)",
+                                  (now(), kind, J(payload), depends_on, "queued"))
+            self.db.commit()
+            return int(cur.lastrowid)
+
+    def tasks(self, status: str | None = None, limit: int = 200) -> list[dict]:
+        q = "SELECT * FROM desk_tasks" + (" WHERE status = ?" if status else "") + " ORDER BY id LIMIT ?"
+        rows = self._q(q, ((status, limit) if status else (limit,)))
+        dec = lambda v: (json.loads(v) if isinstance(v, str) and v else v) or None
+        return [{**r, "payload": dec(r["payload"]) or {}, "result": dec(r["result"])} for r in rows]
+
+    def set_task(self, tid: int, status: str, result: dict | None = None) -> None:
+        col = "started_at" if status == "running" else "finished_at"
+        self._x(f"UPDATE desk_tasks SET status = ?, result = COALESCE(?, result), {col} = ?, attempts = attempts + (? = 'running') WHERE id = ?",
+                (status, J(result) if result is not None else None, now(), status, tid))
 
     def seen_structures(self) -> set[str]:
         return {r["structural_hash"] for r in self._q("SELECT structural_hash FROM hypotheses")}

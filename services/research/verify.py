@@ -111,6 +111,36 @@ def reference_signals(spec: StrategySpec, bars: pd.DataFrame, params: dict | Non
     return out
 
 
+def adjusted_bars(ds, symbol: str, interval: str) -> pd.DataFrame:
+    """Bars back-adjusted for every split / bonus in the dataset (prices / ratio and volume x ratio before the ex-date).
+    The backtester adjusts point-in-time (only actions already effective); for rules that compare price-derived
+    quantities with each other or use scale-free indicators (RSI, ROC), a later split rescales the whole past uniformly,
+    so the decisions are identical. A rule comparing a raw price with a constant is flagged by scale_free()."""
+    b = ds.bars(symbol, interval).sort_values("ts").reset_index(drop=True).copy()
+    acts = [a for a in (ds.corporate_actions() if hasattr(ds, "corporate_actions") else [])
+            if a.symbol == symbol and a.kind in ("split", "bonus") and a.ratio and a.ratio != 1]
+    for a in acts:
+        before = b.ts.dt.date < a.ex_date
+        for c in ("open", "high", "low", "close"):
+            b.loc[before, c] = b.loc[before, c] / a.ratio
+        b.loc[before, "volume"] = b.loc[before, "volume"] * a.ratio
+    return b
+
+
+def scale_free(spec: StrategySpec) -> bool:
+    """True unless a price-level quantity (price field or sma/ema/highest/lowest/atr/stdev) is compared with a constant."""
+    level = {"open", "high", "low", "close"} | {f.name for f in spec.features if f.fn in ("sma", "ema", "highest", "lowest", "atr", "stdev")}
+    for expr in (spec.entry, spec.exit):
+        for node in ast.walk(ast.parse(expr, mode="eval")):
+            if isinstance(node, ast.Compare):
+                sides = [node.left, *node.comparators]
+                names = {n.id for side in sides for n in ast.walk(side) if isinstance(n, ast.Name)}
+                consts = any(isinstance(side, ast.Constant) for side in sides)
+                if consts and names & level:
+                    return False
+    return True
+
+
 def reference_trades(sig: pd.DataFrame) -> list[tuple[pd.Timestamp, pd.Timestamp | None]]:
     """(entry signal day, exit signal day or None if still open) for a flat single-position simulation; fills are the
     next session's open."""
@@ -188,7 +218,7 @@ def parity_check(spec: StrategySpec, data_dir: Path, dataset_id: str, symbols: l
         got.setdefault(t["symbol"], []).append(pd.Timestamp(t["entry_ts"]).normalize())
     problems, compared, causal, still_open = [], 0, True, 0
     for sym in symbols:
-        bars = ds.bars(sym, s.interval)
+        bars = adjusted_bars(ds, sym, s.interval)
         bars = bars[(bars.ts >= pd.Timestamp(start)) & (bars.ts <= pd.Timestamp(end) + pd.Timedelta(days=1))]
         sig = reference_signals(s, bars, params)
         days = list(sig.ts.dt.normalize())
@@ -206,15 +236,32 @@ def parity_check(spec: StrategySpec, data_dir: Path, dataset_id: str, symbols: l
             missing = sorted(set(ref_fill) - set(g))[:3]
             extra = sorted(set(g) - set(ref_fill))[:3]
             problems.append(f"{sym}: {len(g)} sandbox entries vs {len(ref_fill)} reference (missing {missing}, extra {extra})")
+    if not scale_free(spec):
+        problems.append("rule compares a raw price level with a constant: reference adjustment would differ from the "
+                        "backtester's point-in-time adjustment; not verifiable with this reference")
     return {"check": "entry/exit parity", "ok": not problems and compared > 0, "entries_compared": compared,
             "open_at_end_not_compared": still_open,
             "causal": causal, "problems": problems or (["no reference entries to compare"] if compared == 0 else [])}
 
 
-def verify(spec: StrategySpec, data_dir: Path, dataset_id: str, symbols: list[str], start: str, end: str, out_dir: Path | None = None) -> dict:
+MIN_PARITY_ENTRIES = 10
+
+
+def verify(spec: StrategySpec, data_dir: Path, dataset_id: str, symbols: list[str], start: str, end: str, out_dir: Path | None = None,
+           pool: list[str] | None = None) -> dict:
+    """`pool`: more symbols to widen the parity run when the rule trades too rarely on `symbols` to judge it."""
     from nseql.data.store import Dataset
     ds = Dataset(Path(data_dir) / dataset_id)
-    checks = [indicator_check(), perturbation_check(spec, ds.bars(symbols[0], spec.interval)),
-              parity_check(spec, data_dir, dataset_id, symbols, start, end, out_dir=out_dir)]
+    par, used = None, list(symbols)
+    for k in (len(symbols), 12, 30, 50):          # 50 = the most positions a spec may hold (slots must never bind)
+        used = pool[:max(k, len(symbols))] if pool else symbols
+        par = parity_check(spec, data_dir, dataset_id, used, start, end, out_dir=out_dir)
+        if not par["ok"] or par.get("entries_compared", 0) >= MIN_PARITY_ENTRIES or not pool or len(used) >= len(pool):
+            break
+    if par["ok"] and par.get("entries_compared", 0) < MIN_PARITY_ENTRIES:
+        par = {**par, "ok": False, "inconclusive": True,
+               "problems": [f"only {par.get('entries_compared', 0)} entries to compare on {len(used)} symbols (needs {MIN_PARITY_ENTRIES})"]}
+    par["symbols"] = len(used)
+    checks = [indicator_check(), perturbation_check(spec, ds.bars(symbols[0], spec.interval)), par]
     return {"spec": spec.id, "ok": all(c["ok"] for c in checks), "checks": checks,
             "note": "passes only if the sandboxed code trades exactly what an independent reading of the rules says"}

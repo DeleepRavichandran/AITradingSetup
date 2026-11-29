@@ -239,6 +239,7 @@ class ResearchLoop:
     def _evaluate(self, spec: StrategySpec, existing: dict[str, pd.Series]) -> dict:
         hid = spec.id
         self.reg.add_hypothesis(spec.model_dump(), spec.structural_hash(), self.eid)
+        self.reg.set_semantic_hash(hid, spec.semantic_hash())
         self._msg("strategy_inventor", "strategy_developer", "IMPLEMENT_SPEC", hid, family=spec.family, entry=spec.entry, exit=spec.exit)
         code, source = self.developer.build(spec, self.reg)
         self.reg.add_artifact("CodeArtifact", "strategy_developer", code.model_dump(), self.eid, hid)
@@ -315,6 +316,30 @@ class ResearchLoop:
                 "sealed": sealed, "run_ids": ev.run_ids, "code_id": code.code_id, "directive": lesson["directive"],
                 "next_step": lesson["next_step"], "spec": spec}
 
+    def evaluate_spec(self, spec: StrategySpec, title: str) -> dict:
+        """One externally sourced hypothesis through the same pipeline (implementation, development, validation,
+        independent audit, risk review, at most one sealed look). Used by the Head of Desk."""
+        ok, detail = sandbox.isolation_status()
+        if not ok:
+            raise SandboxUnavailable(f"Research needs the strategy sandbox, which is not available on this machine: {detail}")
+        self.t0 = time.monotonic()
+        self.eid = self.reg.start_experiment(title, self.budget.to_dict())
+        self.reg.audit("research_director", "EXPERIMENT_STARTED", experiment=self.eid, budget=self.budget.to_dict(), external=spec.origin)
+        existing = {}
+        for h in self.reg.hypotheses(500, status="paper_candidate"):
+            eq = self.reg.get(f"candidate_equity:{h['id']}")
+            if eq:
+                existing[h["id"]] = pd.Series(eq["values"], index=pd.to_datetime(eq["dates"]))
+        try:
+            out = self._evaluate(spec, existing)
+            status = "completed"
+        except BudgetExhausted as e:
+            out, status = {"hypothesis_id": spec.id, "decision": "not finished", "reasons": [str(e)]}, f"budget_exhausted: {e}"
+        out.pop("spec", None)
+        usage = {"backtests": self.backtests, "sealed_evaluations": self.sealed_used, "wall_seconds": round(time.monotonic() - self.t0, 1)}
+        self.reg.finish_experiment(self.eid, status, usage, {"result": out, "dataset": self.ds.id, "synthetic": self.ds.synthetic})
+        return {**out, "experiment_id": self.eid, "usage": usage, "dataset": self.ds.id, "synthetic": self.ds.synthetic}
+
     # ------------------------------------------------------------------ the loop
     def run(self, title: str = "autonomous research run") -> dict:
         ok, detail = sandbox.isolation_status()
@@ -348,6 +373,12 @@ class ResearchLoop:
                 self._msg("research_director", "strategy_inventor", "PROPOSE_HYPOTHESIS", family=family, iteration=it + 1)
                 spec = self.inventor.propose(family, brief, memory, self.reg.seen_structures(), pending)
                 pending = None
+                if spec is not None and self.reg.semantic_owner(spec.semantic_hash()):
+                    owner = self.reg.semantic_owner(spec.semantic_hash())
+                    self._msg("research_director", "strategy_inventor", "DUPLICATE_RULES", spec.id, same_as=owner["id"])
+                    self.reg.add_lesson(family, "duplicate", f"[{family}] {spec.id} has the same rules as {owner['id']} (semantic duplicate).",
+                                        {"same_as": owner["id"]}, "propose a structurally different rule", self.eid)
+                    continue
                 if spec is None:
                     self._msg("strategy_inventor", "research_director", "NO_NEW_IDEA", family=family)
                     self.reg.add_lesson(family, "exhausted", f"[{family}] no untested structure left in the hypothesis grammar.",
