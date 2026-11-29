@@ -62,6 +62,30 @@ def _market_vol(db: sqlite3.Connection, day: str) -> pd.Series:
     return v[~v.index.duplicated(keep="last")]
 
 
+def gate_context(db: sqlite3.Connection, minute: str, lag_dec: float, have: int, expected: int, catch_up: bool,
+                 cache: dict) -> dict:
+    """The minute-level uncertainty gates at decision time, from data available then (bars up to this minute; earlier
+    sessions' volatility). Used by variant B's executor; identical definitions to gate_table."""
+    day, m = minute[:10], pd.Timestamp(minute).hour * 60 + pd.Timestamp(minute).minute
+    fresh = bool(lag_dec <= FRESH_LAG_S and not catch_up)
+    complete = None if not expected else bool(have / expected >= COMPLETE_SHARE)
+    if "days" not in cache or cache.get("asof") != day:
+        cache["days"] = [r[0] for r in db.execute("SELECT DISTINCT substr(ts,1,10) FROM events WHERE late=0 AND ts < ? ORDER BY 1", (day,))]
+        cache["asof"] = day
+        for d in cache["days"]:
+            if d not in cache:
+                cache[d] = _market_vol(db, d)
+    prior = [v[v.index <= m].iloc[-1] for d in cache["days"] for v in [cache[d]] if len(v[v.index <= m])]
+    now_v = _market_vol(db, day)
+    now_v = now_v[now_v.index <= m]
+    if len(now_v) == 0 or len(prior) < OOD_MIN_SESSIONS:
+        familiar = None
+    else:
+        lo, hi = np.percentile(prior, OOD_BAND)
+        familiar = bool(lo <= now_v.iloc[-1] <= hi)
+    return {"fresh": fresh, "complete": complete, "familiar": familiar}
+
+
 def gate_table(account: Path, rt: pd.DataFrame | None = None) -> pd.DataFrame:
     """One row per entry (completed round trips), with every gate computed from data at or before its decision minute."""
     account = Path(account)
@@ -419,13 +443,13 @@ def _agenda(exp_dir: Path, rep: dict, brain_bits: dict, K) -> dict:
             "recommendations": RA.recommendations(rep, brain_bits, hist)}
 
 
-def shadow_forward(exp_dir: Path, cur: Path) -> dict | None:
+def shadow_forward(exp_dir: Path, cur: Path, variant: str = "B") -> dict | None:
     """Forward evidence for prospective shadow portfolio B against the incumbent: same sessions since B started, after
     costs, paired by session with a block-bootstrap interval. Hypothetical portfolio: never reported as account results."""
     import json as _json
     from nseql.screening import brain_comparison as BC
     from nseql.screening.contest import block_bootstrap
-    for f in sorted((Path(exp_dir) / "screening").glob(f"{cur.name}_shadow_B_*/live.json")):
+    for f in sorted((Path(exp_dir) / "screening").glob(f"{cur.name}_shadow_{variant}_*/live.json")):
         m = _json.loads(f.read_text())
         b = I.daily_returns(f.parent)
         a = I.daily_returns(cur)
@@ -465,5 +489,6 @@ def report(exp_dir: Path, rep: dict | None = None, data_dir: Path | None = None)
             "quality": q, "shadow": shadow(cur, exp_dir), "decay": decay(cur), "shared_risk": shared_risk(cur), "data_quality": dq,
             "knowledge": sorted(K.current().values(), key=lambda x: x["at"], reverse=True), "corrections": K.corrections(),
             "metrics": metrics(rep, g, q, K, dq), "not_implemented": NOT_IMPLEMENTED, "shadow_B": shadow_forward(exp_dir, cur),
+            "shadow_B0": shadow_forward(exp_dir, cur, "B0"),
             **_agenda(exp_dir, rep, {"uncertainty": {"entries": len(g), "would_abstain": int(g.abstain.sum()) if len(g) else 0}, "decay": decay(cur)}, K),
             "principles": "No combined intelligence score. Profit is not decision quality. AI agreement is not evidence."}

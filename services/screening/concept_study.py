@@ -147,7 +147,7 @@ def run(account: Path | None, exp_dir: Path, data_dir: Path | None = None, tf: i
         from nseql.screening import validation_protocol as V
         from nseql.screening.evidence_guard import GuardedLedger
         EV = GuardedLedger(I.Ledger(exp_dir), "evaluation")
-        data_fp = V.fingerprint({"source": source, "sessions": all_days, "symbols": sorted(f[0] for f in frames)})
+        data_fp = V.data_fingerprint({f[0]: (f[2] if f[2] is not None else f[1]) for f in frames})   # the observations
         defs = V.fingerprint({"params": M.params_hash(), "study": VERSION, "horizons": HORIZONS, "cost": COST})
         key = f"concepts {source}"
         part = V.register_partition(EV, key, all_days, data_fp, defs)
@@ -205,9 +205,10 @@ def run(account: Path | None, exp_dir: Path, data_dir: Path | None = None, tf: i
             bh_ = Bdf[(Bdf.type == t["baseline"]) & Bdf.day.isin(hold_days)][[t["col"], "day"]].dropna().rename(columns={t["col"]: "v", "day": "c"}) \
                 if t["baseline"] and len(Bdf) else pd.DataFrame(columns=["v", "c"])
             t["hold_vs_b"] = V.paired_cluster_test(gh, bh_) if len(bh_) and len(gh) else None
-        kh = V.bh([t["hold"]["p"] for t in cands])
+        a_look = V.look_alpha(access["accesses"]) if access else V.ALPHA          # alpha spent over repeated looks
+        kh = V.bh([t["hold"]["p"] for t in cands], a_look)
         for t, ok in zip(cands, kh):
-            t["hold_pass"] = bool(ok and (t["hold"]["mean"] or 0) > 0 and (t["hold_vs_b"] is None or (t["hold_vs_b"]["p"] or 1) < V.ALPHA))
+            t["hold_pass"] = bool(ok and (t["hold"]["mean"] or 0) > 0 and (t["hold_vs_b"] is None or (t["hold_vs_b"]["p"] or 1) < a_look))
         for t in tests:
             status, reason = V.decide(t["dev"], t["dev_pass"], t.get("hold"), t.get("hold_pass", False), bool(access and access["reused"]))
             if status == "rejected" and not t["dev_pass"]:

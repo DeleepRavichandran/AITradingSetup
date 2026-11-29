@@ -100,6 +100,9 @@ def test_brain_variants_and_ablations_are_reported_honestly(run):
     if v["trade_quality"]["incumbent"]["round_trips"]:
         assert v["trade_quality"]["B uncertainty-aware"]["round_trips"] > 0
     # B0 matches B's size as well as its count: B explores at a quarter size, so B0's ticket is scaled down with it
+    # B0 is calibrated on development sessions only (review of 76d019b: it used every counted session, holdout included)
+    n_dev = len(rep["segments"]["development"]["sessions"])
+    assert v["B0_calibrated_on"].startswith(f"{n_dev} development sessions")
     if v["B_size_ratio"] is not None:
         assert 0 < v["B_size_ratio"] < 1
         expect = v["rules"]["B"]["per_trade_pct"] * max(0.05, v["B_size_ratio"])               # the report rounds the ratio to 3 places

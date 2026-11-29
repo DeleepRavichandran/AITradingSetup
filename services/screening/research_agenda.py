@@ -24,15 +24,42 @@ def _qid(topic: str) -> str:
     return "Q-" + hashlib.sha256(topic.encode()).hexdigest()[:8]
 
 
-def _q(topic, question, mechanism, evidence, contradicting, alternatives, falsification, benefit, experiment, value, uncertainty, cost, size):
+# Priority in ONE unit (review of 76d019b: value mixed rupees, return x count, shares and bare constants):
+#   priority = expected after-cost benefit if true (basis points of capital per session)
+#              x probability the hypothesis is true (prior from its source, rising with evidence size)
+#              / sessions of evidence needed to decide it
+# A benefit that cannot be measured from data gets DEFAULT_BENEFIT_BPS and says so ("measured": False).
+DEFAULT_BENEFIT_BPS = 1.0
+TICKET_SHARE, SLOTS_PER_DAY = 0.10, 10            # live rules: 10% of capital per buy, at most 10 new buys a day
+P_PRIOR = {"hindsight": 0.10, "pattern": 0.15, "statistical": 0.35, "development": 0.25, "contradiction": 0.30, "gate": 0.30}
+
+
+def p_true(source: str, n: float, k: float = 30.0, cap: float = 0.6) -> float:
+    p0 = P_PRIOR.get(source, 0.2)
+    return round(p0 + (cap - p0) * (n / (n + k) if n else 0.0), 4)
+
+
+def bps_per_session(inr: float | None, sessions: float, capital: float) -> float | None:
+    if inr is None or not capital or not sessions:
+        return None
+    return abs(float(inr)) / float(sessions) / float(capital) * 1e4
+
+
+def _q(topic, question, mechanism, evidence, contradicting, alternatives, falsification, benefit, experiment, benefit_bps, prob, sessions,
+       size, source=""):
+    measured = benefit_bps is not None
+    b = float(benefit_bps) if measured else DEFAULT_BENEFIT_BPS
     return {"id": _qid(topic), "topic": topic, "question": question, "mechanism": mechanism, "evidence": evidence,
             "contradicting": contradicting, "alternatives": alternatives, "falsification": falsification, "expected_benefit": benefit,
-            "experiment": experiment, "value": round(float(value), 4), "uncertainty": uncertainty, "cost": cost,
-            "priority": round(float(value) * uncertainty / cost, 4), "evidence_size": size}
+            "experiment": experiment, "benefit_bps_per_session": round(b, 3), "benefit_measured": measured, "p_true": prob,
+            "sessions_to_decide": sessions, "evidence_source": source,
+            "priority": round(b * prob / max(sessions, 1), 5), "evidence_size": size,
+            "units": "priority = bps/session x P(true) / sessions needed"}
 
 
 def questions(rep: dict, brain: dict | None = None, opportunities: dict | None = None, concepts: dict | None = None,
-              features: dict | None = None, knowledge: dict | None = None) -> list[dict]:
+              features: dict | None = None, knowledge: dict | None = None, capital: float | None = None) -> list[dict]:
+    capital = capital or (brain or {}).get("capital") or 100_000.0
     brain, knowledge = brain or {}, knowledge or {}
     out = []
     # 1. losing patterns from daily reviews (stored as unverified knowledge)
@@ -46,7 +73,8 @@ def questions(rep: dict, brain: dict | None = None, opportunities: dict | None =
                           "the variant does not beat the incumbent on paired sessions it was not designed on (block bootstrap lower bound <= 0)",
                           f"avoid about Rs {abs(ev.get('lost_inr', 0)):,.0f} per {max(ev.get('days', 1), 1)} day(s), if it generalises",
                           "shadow paper portfolio with the rule, same opportunities and capital, forward sessions",
-                          abs(ev.get("lost_inr", 0)), 1.0, 1.0, ev.get("trades", 0)))
+                          bps_per_session(ev.get("lost_inr", 0), max(ev.get("days", 1), 1), capital), p_true("pattern", ev.get("trades", 0)), 20,
+                          ev.get("trades", 0), "pattern"))
     # 2. refusal gates that may have cost money (hindsight, research store only)
     for g in (opportunities or {}).get("gate_review", []):
         if g["decision"] != "accepted" and (g.get("avg_30min_net") or 0) > 0 and g["setups"] >= 30:
@@ -57,7 +85,8 @@ def questions(rep: dict, brain: dict | None = None, opportunities: dict | None =
                           ["one strong session", "setups refused late in moves that reversed after 30 minutes"],
                           "a shadow portfolio relaxing only this gate does not beat the incumbent after costs on forward sessions",
                           "more after-cost return per unit of risk, if the gate is too strict", "shadow portfolio relaxing that one gate",
-                          g["setups"] * g["avg_30min_net"], 0.8, 1.0, g["setups"]))
+                          min(g["setups"], SLOTS_PER_DAY) * g["avg_30min_net"] * TICKET_SHARE * 1e4, p_true("hindsight", g["setups"]), 20,
+                          g["setups"], "hindsight"))
     # 3. strategy decay
     for d in brain.get("decay", []):
         if d.get("deterioration") == "alarm":
@@ -67,7 +96,8 @@ def questions(rep: dict, brain: dict | None = None, opportunities: dict | None =
                           ["a few large losses can trigger the alarm"], ["regime change", "execution or data change", "chance"],
                           "the decline does not persist in the next 30 trades of this type",
                           "earlier suspension of a failing strategy type", "revalidate on historical replay and forward shadow",
-                          abs(d["net_inr"]), 0.9, 1.5, d["round_trips"]))
+                          bps_per_session(d["net_inr"], d.get("sessions") or max(1.0, d["round_trips"] / SLOTS_PER_DAY), capital),
+                          p_true("statistical", d["round_trips"]), 10, d["round_trips"], "statistical"))
     # 4. entries without a positive expected edge
     u = brain.get("uncertainty") or {}
     if u.get("entries"):
@@ -80,20 +110,20 @@ def questions(rep: dict, brain: dict | None = None, opportunities: dict | None =
                           ["any reduction in trading lowers costs whatever the selection"],
                           "H-ABSTAIN falsified, or the uncertainty-aware variant does not beat a random-abstention control with the same trade count",
                           "fewer weak trades, lower cost drag", "variant B vs incumbent vs random-abstention control (history replay + forward shadow)",
-                          share, 1.0, 1.0, u["entries"]))
+                          None, p_true("statistical", u["entries"]), 20, u["entries"], "statistical"))
     # 5. calibration
     cal = next((b for b in rep.get("biases", []) if b["bias"].startswith("Overconfidence")), None)
     if cal and cal["status"] == "detected":
         out.append(_q("calibration", "Does the allocator's expected-edge score rank trades at all?", "the score orders opportunities",
                       [cal["evidence"]], [], ["too few trades", "score computed from too little evidence per configuration"],
                       "rank correlation stays at or below zero over the next 100 round trips", "a selection signal that works, or its removal",
-                      "rank study on history replay and forward trades", 0.5, 0.9, 1.0, 0))
+                      "rank study on history replay and forward trades", None, p_true("statistical", 0), 30, 0, "statistical"))
     # 6. critic contradictions
     for c in rep.get("critic", []):
         if not c["survives"]:
             out.append(_q(f"critic:{c['check']}", f"Contradiction: {c['check']}", "the incumbent's result depends on this", [c["detail"]], [], [],
                           "the result survives the check on new sessions", "know whether the edge (if any) is broad or concentrated",
-                          "repeat the check on history replay segments", 0.3, 0.7, 0.5, 0))
+                          "repeat the check on history replay segments", None, p_true("contradiction", 0), 1, 0, "contradiction"))
     # 7. candidates awaiting independent data
     for src, rows in (("concept", (concepts or {}).get("results", [])), ("feature", (features or {}).get("results", []))):
         for r in rows:
@@ -102,7 +132,8 @@ def questions(rep: dict, brain: dict | None = None, opportunities: dict | None =
                 out.append(_q(f"{src}:{name}", f"Does {src} '{name}' hold on sealed holdout and forward data?", "it passed development only",
                               [r.get("reason") or "development pass"], ["development pass may be chance even after correction"], [],
                               "fails the sealed holdout or forward evaluation", "a context feature that improves selection",
-                              "wait for holdout sessions, then a shadow portfolio using it", 0.4, 1.0, 1.0, r.get("n") or r.get("times") or 0))
+                              "wait for holdout sessions, then a shadow portfolio using it", None, p_true("development", r.get("n") or 0), 8,
+                              r.get("n") or r.get("times") or 0, "development"))
     # do not reopen rejected questions without materially new evidence
     final = []
     for q in out:

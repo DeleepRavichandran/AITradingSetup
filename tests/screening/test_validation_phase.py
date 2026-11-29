@@ -260,3 +260,95 @@ def test_overwriting_a_dataset_with_read_only_raw_files(tmp_path, monkeypatch):
     monkeypatch.setattr(os, "unlink", windows_unlink)
     make()                                                   # used to raise PermissionError
     assert (tmp_path / "d").exists()
+
+
+def test_data_fingerprint_hashes_observations_not_labels():
+    """Review of 76d019b, reproduced: study fingerprints hashed source, dates and symbols, so a corrected candle kept
+    the same fingerprint. The fingerprint now covers every value."""
+    import pandas as pd
+    from nseql.screening import validation_protocol as V
+    a = pd.DataFrame({"ts": pd.to_datetime(["2026-11-26 09:16", "2026-11-26 09:17"]), "close": [100.0, 101.0], "volume": [5, 6]})
+    b = a.copy(); b.loc[1, "close"] = 101.05                                        # one corrected price
+    assert V.data_fingerprint({"X": a}) == V.data_fingerprint({"X": a.copy()})
+    assert V.data_fingerprint({"X": a}) != V.data_fingerprint({"X": b})
+    assert V.data_fingerprint({"X": a}) != V.data_fingerprint({"Y": a})
+
+
+
+def test_forward_b0_is_reported_next_to_b(tmp_path):
+    from nseql.screening import brain as B
+    from tests.screening.test_integrity import _account
+    exp = tmp_path / "exp"
+    inc = _account(exp / "screening" / "live_f_v14", 21, {"rules_version": "1.4"})
+    _account(exp / "screening" / "live_f_v14_shadow_B0_bc-1_1_x21", 24, {"shadow": "B0"})
+    assert B.shadow_forward(exp, inc, "B") is None                                   # no B folder: nothing invented
+    b0 = B.shadow_forward(exp, inc, "B0")
+    assert b0["account"].endswith("_shadow_B0_bc-1_1_x21") and b0["reading"] == "too few sessions"
+
+
+def test_variant_b_abstains_when_a_mandatory_gate_fails():
+    """Review of 76d019b: B mostly tested smaller positions. B now applies the brain's uncertainty gates at the decision
+    minute; live rules leave it off."""
+    import numpy as np
+    from types import SimpleNamespace
+    from nseql.screening import brain_comparison as BC
+    from nseql.screening.execution import PortfolioRules, Executor
+    assert BC.rules("B", 100_000).uncertainty_gates and not PortfolioRules.live(100_000).uncertainty_gates
+    est = {"mu": np.array([0.001, -0.001])}
+    alloc = SimpleNamespace(ev_n=np.array([12.0, 12.0]), cfg=SimpleNamespace(min_trades=5))
+    x = SimpleNamespace(gate_ctx={"fresh": True, "complete": True, "familiar": None}, alloc=alloc)
+    assert Executor._gate_fail(x, 0, {"score": 3.0}, est) == ""                       # unknown gates do not block
+    assert Executor._gate_fail(x, 1, {}, est) == "no positive expected edge"          # 12 trades of negative evidence
+    alloc.ev_n = np.array([0.0, 2.0])                                                 # too few trades: edge unknown, explores
+    assert Executor._gate_fail(x, 1, {}, est) == ""
+    x.gate_ctx = {"fresh": True, "complete": False, "familiar": False}
+    assert Executor._gate_fail(x, 0, {"score": 3.0}, est) == "incomplete data; unfamiliar market conditions"
+
+
+def test_repeated_holdout_looks_spend_alpha():
+    """Review of 76d019b: the growing holdout was re-tested at full alpha on every run (optional stopping). Looks under
+    the same definitions now spend alpha/2^k; the total stays below alpha. A planted real effect is still found on look 1."""
+    from nseql.screening import validation_protocol as V
+    assert V.look_alpha(1) == V.ALPHA / 2 and V.look_alpha(3) == V.ALPHA / 8
+    assert sum(V.look_alpha(k) for k in range(1, 60)) <= V.ALPHA
+
+
+def test_research_priority_is_in_one_unit():
+    """Review of 76d019b, reproduced: priority multiplied rupees, return x count, shares and bare constants. Now every
+    question is bps of capital per session x P(true) / sessions needed; unmeasured benefits are flagged, not invented."""
+    from nseql.screening import research_agenda as RA
+    know = {"K-PATTERN-x": {"id": "K-PATTERN-x", "status": "unverified hypothesis", "statement": "Lost on early entries. Proposed test: no entries before 09:46",
+                            "evidence": {"trades": 7, "days": 1, "lost_inr": -372}}}
+    opp = {"gate_review": [{"reason": "churn limits", "decision": "refused", "avg_30min_net": 0.001, "setups": 1899}]}
+    qs = RA.questions({"biases": [], "critic": [{"check": "best session", "survives": False, "detail": "d"}]}, {"capital": 100_000}, opp, None, None, know)
+    by = {q["topic"]: q for q in qs}
+    p = by["K-PATTERN-x"]
+    assert p["benefit_measured"] and abs(p["benefit_bps_per_session"] - 37.2) < 1e-6            # Rs 372 / 1 day / Rs 1 lakh
+    assert abs(p["priority"] - 37.2 * p["p_true"] / 20) < 1e-4
+    g = by["gate:churn limits"]
+    assert abs(g["benefit_bps_per_session"] - 10 * 0.001 * 0.10 * 1e4) < 1e-6 and g["p_true"] < 0.6
+    c = by["critic:best session"]
+    assert not c["benefit_measured"] and c["benefit_bps_per_session"] == RA.DEFAULT_BENEFIT_BPS
+    assert all(q["units"].startswith("priority = bps/session") for q in qs)
+
+
+def test_dataset_overwrite_archives_the_version_completed_research_cites(tmp_path):
+    """Review of 76d019b, reproduced: overwrite=True deleted the previous dataset, so a report citing its content_hash
+    could not be reproduced. The previous complete version is archived by hash; publication is atomic (staging + rename)."""
+    import pandas as pd
+    from nseql.data import store as S
+    def make(px):
+        w = S.DatasetWriter(tmp_path, "m", description="t", source="t", licence="t", synthetic=True, overwrite=True)
+        w.write_bars("AAA", "1m", pd.DataFrame({"ts": [pd.Timestamp("2026-11-26 09:16")], "open": [px], "high": [px], "low": [px],
+                                                "close": [px], "volume": [1]}))
+        return w.finish()
+    a = make(100.0)
+    b = make(101.0)
+    assert a.manifest.content_hash != b.manifest.content_hash
+    old = S.dataset_version(tmp_path, "m", a.manifest.content_hash)
+    assert old is not None and float(old.bars("AAA", "1m").close.iloc[0]) == 100.0            # still reproducible
+    assert float(S.dataset_version(tmp_path, "m", b.manifest.content_hash).bars("AAA", "1m").close.iloc[0]) == 101.0
+    assert [d.id for d in S.list_datasets(tmp_path)] == ["m"]                                  # archive and staging not listed
+    (tmp_path / ".staging-m").mkdir()                                                          # a crashed import's leftover
+    c = make(102.0)
+    assert float(c.bars("AAA", "1m").close.iloc[0]) == 102.0 and not (tmp_path / ".staging-m").exists()

@@ -22,7 +22,10 @@ from dataclasses import replace
 
 from nseql.screening.execution import PortfolioRules
 
-VERSION = "bc-1.1"
+VERSION = "bc-1.2"
+# bc-1.2: B uses the complete uncertainty engine at decision time (abstains when a mandatory gate fails: stale or
+#         incomplete data, no positive expected edge, unfamiliar volatility), not only quarter-size exploration
+#         (review of 76d019b: "B primarily tests reduced position sizing").
 # bc-1.1: B was fund_qualified_only + explore_fraction, but the cash refusal is checked before exploration, so B never traded
 #         and could never earn the evidence to qualify (found in the screenshot review: 0 round trips). B is now
 #         explore_fraction only: full size when qualified, a quarter size while evidence accrues.
@@ -33,7 +36,7 @@ def rules(variant: str, capital: float, b_entries_per_day: int | None = None, b_
     if variant == "A":
         return base
     if variant == "B":
-        return replace(base, explore_fraction=0.25)
+        return replace(base, explore_fraction=0.25, uncertainty_gates=True)
     if variant == "B0":
         r = min(1.0, max(0.05, float(b_size_ratio))) if b_size_ratio else 1.0
         return replace(base, max_entries_day=max(1, int(b_entries_per_day or 1)), per_trade_pct=base.per_trade_pct * r)

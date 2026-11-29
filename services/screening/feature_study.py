@@ -186,9 +186,14 @@ def study(df: pd.DataFrame, part: dict | None = None, access=None) -> list[dict]
     for r in cands:
         r["hold"] = V.cluster_test(*_by_day(_ic(hold_df, r["feature"])))
         r["hold_top"] = V.cluster_test(*_by_day(_top_net(hold_df, r["feature"])))
-    kh = V.bh([r["hold"]["p"] for r in cands])
+        # incremental value over momentum must hold on the holdout too, not only in development (review of 76d019b)
+        r["hold_inc"] = (V.cluster_test(*_by_day(_ic(hold_df.assign(_r=_resid(hold_df, r["feature"])), "_r")))
+                         if r["feature"] != "mom_60" else None)
+    a_look = V.look_alpha(acc["accesses"]) if acc and acc.get("accesses") else V.ALPHA
+    kh = V.bh([r["hold"]["p"] for r in cands], a_look)
     for r, ok in zip(cands, kh):
-        r["hold_pass"] = bool(ok and (r["hold"]["mean"] or 0) > 0 and (r["hold_top"]["mean"] or 0) > 0)
+        inc_ok = r["hold_inc"] is None or ((r["hold_inc"]["mean"] or 0) > 0 and (r["hold_inc"]["p"] if r["hold_inc"]["p"] is not None else 1) < a_look)
+        r["hold_pass"] = bool(ok and (r["hold"]["mean"] or 0) > 0 and (r["hold_top"]["mean"] or 0) > 0 and inc_ok)
     res = []
     for r in rows:
         status, reason = V.decide(r["dev"], r["dev_pass"], r.get("hold"), r.get("hold_pass", False), bool(acc and acc.get("reused")))
@@ -218,7 +223,7 @@ def run(account: Path, exp_dir: Path, df: pd.DataFrame | None = None, record: bo
     if record and len(df):
         EV = GuardedLedger(I.Ledger(exp_dir), "evaluation")
         days = sorted(df.day.unique())
-        data_fp = V.fingerprint({"source": label, "days": days, "symbols": sorted(df.symbol.unique())})
+        data_fp = V.data_fingerprint(df)                                                     # the observations
         defs = V.fingerprint({"study": VERSION, "features": FEATURES, "times": TIMES, "horizon": HORIZON_MIN, "cost": COST})
         part = V.register_partition(EV, f"features {label}", days, data_fp, defs)
         access = lambda: V.holdout_access(EV, f"features {label}", defs, data_fp)

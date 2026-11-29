@@ -256,8 +256,10 @@ def validate(data_dir: Path, exp_dir: Path, dataset_id: str = DATASET, capital: 
     # second pass: the matched control. A's own ranking, limited to B's average number of new trades a day and scaled to B's
     # average ticket, so "B is better" cannot mean "B trades less or smaller"
     counted0 = sessions[WARMUP:]
-    b_per_day = BC.entries_per_day(variant_b, counted0)
-    b_ratio = BC.size_ratio(variant_b, pair.incumbent, counted0)
+    # calibrated on DEVELOPMENT sessions only: B0's parameters must not see validation or holdout (review of 76d019b)
+    dev0 = [d for d in counted0 if segment_of(d, p) == "development"]
+    b_per_day = BC.entries_per_day(variant_b, dev0)
+    b_ratio = BC.size_ratio(variant_b, pair.incumbent, dev0)
     variant_b0 = MinuteScheduler(root / "replay" / "variant_B0", stocks, portfolio=BC.rules("B0", capital, max(1, round(b_per_day)), b_ratio), mode="replay")
     variant_b0.verbose = False
     variant_b0.live_from = live_from
@@ -306,6 +308,8 @@ def validate(data_dir: Path, exp_dir: Path, dataset_id: str = DATASET, capital: 
                (("incumbent", "incumbent"), ("challenger", "challenger"), ("B uncertainty-aware", "variant_B"), ("B0 matched control", "variant_B0"))}
     rep = {"version": VERSION, "run": run_id, "variants": {"B_entries_per_day": round(b_per_day, 2), "trade_quality": quality,
                                                             "B_size_ratio": None if b_ratio is None else round(b_ratio, 3),
+                                                            "B0_calibrated_on": f"{len(dev0)} development sessions"
+                                                                                + (f" {dev0[0]}..{dev0[-1]}" if dev0 else ""),
                                                             "rules": {"B": BC.rules("B", capital).to_dict(), "B0": BC.rules("B0", capital, max(1, round(b_per_day)), b_ratio).to_dict()}}, "generated_at": datetime.now().isoformat(timespec="seconds"), "dataset": coverage(ds),
            "protocol": p, "capital": capital, "kind": "SYNTHETIC replay" if ds.synthetic else "historical replay of real NSE 1-minute data",
            "incumbent_rules": inc_all.get("version") or C.incumbent_label(), "challenger": C.CHALLENGER_VERSION,

@@ -84,6 +84,9 @@ class PortfolioRules:
     no_entry_first_minutes: int = 0     # H2: no new entries in the first N minutes of the session (opening-range noise)
     max_entries_day: int = 0            # operator limit: new buys per day for the whole account (0 = off); more only with the
                                         # operator's recorded approval (Executor.extra_entries, set from approvals/<day>.json)
+    uncertainty_gates: bool = False     # brain variant B: abstain from a buy when a mandatory uncertainty gate fails at the
+                                        # decision minute (stale or incomplete data, no positive expected edge, unfamiliar
+                                        # volatility); the same gates brain.gate_table reports after the fact. Off for live.
     explore_fraction: float = 0.0       # H1b: configurations without qualified evidence trade at this fraction of the normal
                                         # size (exploration continues, so evidence can accrue); 0 = off (full size)
 
@@ -195,6 +198,22 @@ class Executor:
         return None
 
     # ------------------------------------------------------------------ order submission
+    gate_ctx: dict | None = None             # set by the scheduler each minute when rules.uncertainty_gates is on
+
+    def _gate_fail(self, i: int, d: dict, est: dict) -> str:
+        """Failed mandatory gates for buy i at this minute ('' if none). Unknown gates do not block (as in gate_table)."""
+        g = self.gate_ctx or {}
+        score = d.get("score")
+        # "no positive expected edge" needs evidence: with fewer than min_trades forward round trips the edge is UNKNOWN
+        # and the configuration explores at reduced size (otherwise nothing could ever earn evidence: the bc-1.1 deadlock)
+        alloc = getattr(self, "alloc", None)
+        n = float(alloc.ev_n[i]) if alloc is not None else 0.0
+        proven = alloc is not None and n >= alloc.cfg.min_trades
+        evidence = None if not proven else ((score > 0) if score is not None else bool(est["mu"][i] > 0))
+        fails = [n for n, v in (("stale data", g.get("fresh")), ("incomplete data", g.get("complete")),
+                                ("no positive expected edge", evidence), ("unfamiliar market conditions", g.get("familiar"))) if v is False]
+        return "; ".join(fails)
+
     def submit(self, actionable: list[int], decisions: dict[int, str], minute_em: int, allow: bool,
                block_reason: str = "kill switch engaged", reduce_only: bool = False) -> list[dict]:
         """Turn BUY/EXIT decisions into orders. Returns order records (accepted and refused).
@@ -285,6 +304,8 @@ class Executor:
                        + (f" + {self.extra_entries} approved" if self.extra_entries else "") + "); more need the operator's approval")
             elif rules.no_entry_first_minutes and minute_of_session(pd.Timestamp(int(minute_em) * 60_000_000_000)) <= rules.no_entry_first_minutes:
                 why = f"no entries in the first {rules.no_entry_first_minutes} minutes of the session"
+            elif rules.uncertainty_gates and self._gate_fail(i, d, est):
+                why = "abstain (uncertainty gate): " + self._gate_fail(i, d, est)
             elif rules.fund_qualified_only and not bool(est["qualified"][i]):
                 why = "holding cash: no qualified forward evidence that this configuration earns more than its costs"
             elif rules.cooldown_minutes and minute_em - self.sym_exit[s] < rules.cooldown_minutes:

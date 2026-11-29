@@ -1176,6 +1176,36 @@ def create_app() -> FastAPI:
         sch.followers.append(shadow)
         screening["shadow_B"] = (shadow, cm)
         log(f"shadow portfolio B ({cm['variant']}): {root.name} (start cash {cm['start_cash']:,.2f}) from {cm['live_from']}")
+        # forward B0 (review of 76d019b: missing): A's ranking at B's trade count and ticket size, calibrated on the
+        # historical validation's DEVELOPMENT sessions and frozen at start, so forward "B beats A" can be told apart from
+        # "B trades less or smaller". Without a historical run there are no calibrated parameters: it waits, said plainly.
+        from nseql.screening import history_validation as H
+        r0 = root.parent / f"{name}_shadow_B0_{BC.VERSION.replace('.', '_')}_x{EXECUTION_VERSION.replace('.', '')}"
+        c0 = r0 / "live.json"
+        if c0.exists():
+            m0 = json.loads(c0.read_text())
+        else:
+            rep = (H.latest(st.exp_dir) or {}).get("report") or {}
+            v = rep.get("variants") or {}
+            if not v.get("rules", {}).get("B0"):
+                log("shadow B0: waits for the first historical validation (needs development-calibrated trade count and size)")
+                return
+            m0 = {"shadow": "B0", "variant": "matched control", "incumbent_account": name, "start_cash": cm["start_cash"],
+                  "live_from": now.strftime("%Y-%m-%dT%H:%M:00"), "symbols": syms, "version": BC.VERSION,
+                  "calibration": {"history_run": rep.get("run"), "entries_per_day": v.get("B_entries_per_day"),
+                                  "size_ratio": v.get("B_size_ratio"), "calibrated_on": v.get("B0_calibrated_on")},
+                  "note": "prospective matched control; hypothetical, never mixed with the account's results"}
+        cal = m0["calibration"]
+        rules0 = BC.rules("B0", m0["start_cash"], max(1, round(cal.get("entries_per_day") or 1)), cal.get("size_ratio"))
+        b0 = MinuteScheduler(r0, syms, kill=st.kill, mode="live", calendar=_calendar(), live_from=m0["live_from"],
+                             experiments_dir=st.exp_dir, portfolio=rules0)
+        if not c0.exists():
+            r0.mkdir(parents=True, exist_ok=True)
+            m0["rules"] = rules0.to_dict()
+            c0.write_text(json.dumps(m0))
+        sch.followers.append(b0)
+        screening["shadow_B0"] = (b0, m0)
+        log(f"shadow portfolio B0 (matched control): {r0.name} from {m0['live_from']}, calibrated on {cal.get('calibrated_on')}")
 
     def _review_busy() -> bool:
         """The daily review waits while a session is on (09:00-15:35 IST on a trading day): the live bot keeps the CPU."""

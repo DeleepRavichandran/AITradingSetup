@@ -160,11 +160,17 @@ class DatasetWriter:
     def __init__(self, data_dir: Path, dataset_id: str, *, description: str, source: str, licence: str,
                  synthetic: bool, redistribution_allowed: bool = False, generator: dict | None = None,
                  created_at: str | None = None, overwrite: bool = False):
-        self.root = Path(data_dir) / dataset_id
+        # Atomic publication (review of 76d019b: overwrite deleted the previous dataset, so completed research that cites
+        # its content_hash could no longer be reproduced). The new version is built in a staging folder and published by
+        # rename in finish(). The previous COMPLETE version is archived under _versions/<id>/<content_hash>, never
+        # deleted; an incomplete leftover (no manifest: a failed import) is discarded.
+        self.final = Path(data_dir) / dataset_id
+        self.overwrite = overwrite
+        if self.final.exists() and not overwrite:
+            raise FileExistsError(f"dataset {dataset_id} already exists; datasets are immutable — "
+                                  "choose a new id/version")
+        self.root = Path(data_dir) / f".staging-{dataset_id}"
         if self.root.exists():
-            if not overwrite:
-                raise FileExistsError(f"dataset {dataset_id} already exists; datasets are immutable — "
-                                      "choose a new id/version")
             _rmtree_readonly(self.root)
         (self.root / "raw").mkdir(parents=True)
         self.manifest = Manifest(dataset_id, description, source, licence, synthetic,
@@ -235,7 +241,30 @@ class DatasetWriter:
             h.update(rel.encode()); h.update(fh.encode())
         self.manifest.content_hash = h.hexdigest()
         (self.root / "manifest.json").write_text(json.dumps(self.manifest.to_dict(), indent=1))
-        return Dataset(self.root)
+        if self.final.exists():
+            old = self.final / "manifest.json"
+            if old.exists():
+                prev = json.loads(old.read_text()).get("content_hash") or datetime.now().strftime("%Y%m%d%H%M%S")
+                dest = self.final.parent / "_versions" / self.final.name / prev
+                if dest.exists() or prev == self.manifest.content_hash:
+                    _rmtree_readonly(self.final)            # identical content (or already archived): nothing is lost
+                else:
+                    dest.parent.mkdir(parents=True, exist_ok=True)
+                    self.final.rename(dest)
+            else:
+                _rmtree_readonly(self.final)                # an incomplete leftover from a failed import
+        self.root.rename(self.final)
+        self.root = self.final
+        return Dataset(self.final)
+
+
+def dataset_version(data_dir: Path, dataset_id: str, content_hash: str) -> "Dataset | None":
+    """The dataset version a past result cites: the current one if its hash matches, else the archived copy."""
+    cur = Path(data_dir) / dataset_id
+    if (cur / "manifest.json").exists() and json.loads((cur / "manifest.json").read_text()).get("content_hash") == content_hash:
+        return Dataset(cur)
+    arc = Path(data_dir) / "_versions" / dataset_id / content_hash
+    return Dataset(arc) if (arc / "manifest.json").exists() else None
 
 
 def _logical_hash(p: Path) -> str:

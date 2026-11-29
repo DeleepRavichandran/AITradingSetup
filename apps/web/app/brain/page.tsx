@@ -112,11 +112,12 @@ export default function Brain() {
 
         <div className="grid g2" style={{ marginTop: 14 }}>
           <section className="vp" aria-labelledby="rq-h">
-            <div className="h"><div><h2 id="rq-h">Research questions</h2><div className="sub2">Raised by the brain from recorded evidence, ranked by value x uncertainty / cost; rejected ones stay closed without new evidence</div></div></div>
+            <div className="h"><div><h2 id="rq-h">Research questions</h2><div className="sub2">Raised by the brain from recorded evidence, ranked by expected benefit (bps of capital per session, if true) x probability true / sessions needed; rejected ones stay closed without new evidence</div></div></div>
             {d.research_questions?.length ? <ul className="list" data-testid="research-questions" style={{ padding: "0 16px 12px" }}>{d.research_questions.slice(0, 8).map((q: any) =>
               <li key={q.id}><div className="t"><b>{q.question}</b>{q.reopened && <Tag tone="wait">reopened: {q.reopened}</Tag>}</div>
                 <div className="d">Evidence: {q.evidence.join("; ") || "—"}{q.contradicting?.length ? ` · Against: ${q.contradicting.join("; ")}` : ""}</div>
-                <div className="d">Falsified if {q.falsification}. Experiment: {q.experiment}.</div></li>)}</ul>
+                <div className="d">Falsified if {q.falsification}. Experiment: {q.experiment}.</div>
+                {q.benefit_bps_per_session != null && <div className="d dim">Priority {q.priority}: {q.benefit_measured ? `${q.benefit_bps_per_session} bps/session if true` : "benefit not measured (1 bp default)"} x P(true) {q.p_true} / {q.sessions_to_decide} sessions</div>}</li>)}</ul>
               : <p className="empty">No open research question from the current evidence.</p>}
           </section>
           <section className="vp" aria-labelledby="rc-h">

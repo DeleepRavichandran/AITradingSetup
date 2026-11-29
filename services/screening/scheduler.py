@@ -127,6 +127,7 @@ class MinuteScheduler:
         self.live_from = _iso(live_from) if live_from is not None else None   # minutes before this: no paper orders (warm-up)
         self.checkpoint_every, self.grace = checkpoint_every, grace_seconds
         self.max_decision_lag_s = float(os.environ.get("NSEQL_MAX_DECISION_LAG_S", MAX_DECISION_LAG_S))
+        self._vol_cache: dict = {}                 # prior sessions' market volatility curves (familiar-conditions gate)
         self.min_coverage, self.hold_newest_s, self.held = 0.9, 45.0, None     # live: wait for 90% of candles, at most 45 s
         self.retry_every_s, self.retry_until_s = 10.0, 48.0                     # live loop: ask again for missing candles
         self.clock = clock or (lambda: datetime.now(IST).replace(tzinfo=None))
@@ -294,6 +295,10 @@ class MinuteScheduler:
         allow = not killed and not warm and not catch_up
         why = ("warm-up history (before live start)" if warm else
                f"catch-up: decided {lag_dec:.0f} s after the candle closed (retrospective; not traded)" if catch_up else "kill switch engaged")
+        if self.engine.x.rules is not None and self.engine.x.rules.uncertainty_gates and not warm:
+            from nseql.screening.brain import gate_context
+            self.engine.x.gate_ctx = gate_context(self.store.db, minute, lag_dec, len(known), len(self.reg.symbols), catch_up,
+                                                  self._vol_cache)
         from nseql.screening import journal as jn
         snap = {k: np.array(v, copy=True) for k, v in self.engine.state().items()}   # restored if the ledger write fails
         ctx = jn.context(self.engine)                    # market state known at decision time (before this minute's bar)

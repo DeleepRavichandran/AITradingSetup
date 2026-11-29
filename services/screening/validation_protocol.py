@@ -113,6 +113,13 @@ def bh(pvalues: list, alpha: float = ALPHA) -> list[bool]:
     return _bh(pvalues, alpha)
 
 
+def look_alpha(look: int, alpha: float = ALPHA) -> float:
+    """Alpha for the k-th look (1-based) at a holdout under the SAME definitions. The holdout grows forward and is re-read
+    on every run; testing each look at full alpha and stopping at the first significant one is optional stopping. Spending
+    alpha/2^k keeps the total over all looks below alpha (review of 76d019b)."""
+    return alpha / (2 ** max(1, int(look)))
+
+
 # ================================================================================================ decision
 def decide(dev: dict, dev_pass: bool, hold: dict | None, hold_pass: bool, reused: bool) -> tuple[str, str]:
     """Status from the two stages. Missing holdout never qualifies."""
@@ -129,3 +136,19 @@ def decide(dev: dict, dev_pass: bool, hold: dict | None, hold_pass: bool, reused
     if not hold_pass:
         return "rejected", "passed development but failed the sealed holdout"
     return "holdout-supported finding", "passed development and the sealed holdout (session-clustered, corrected); forward evidence still needed"
+
+
+def data_fingerprint(frames) -> str:
+    """Hash of the observations themselves (every timestamp and value), not labels and dates: a corrected or replaced
+    candle changes it (review of 76d019b: study fingerprints hashed source, dates and symbols only)."""
+    import pandas as pd
+    h = hashlib.sha256()
+    items = sorted(frames.items()) if isinstance(frames, dict) else [("", frames)]
+    for k, df in items:
+        h.update(str(k).encode())
+        if df is None or len(df) == 0:
+            continue
+        d = df.reset_index(drop=True)
+        d = d[sorted(d.columns)]
+        h.update(pd.util.hash_pandas_object(d, index=False).values.tobytes())
+    return h.hexdigest()
