@@ -437,7 +437,8 @@ class LearningAgent:
             if s is None or h["status"] == "proposed":
                 continue
             s["tested"] += 1
-            s["reward"] += {"paper_candidate": 1.0, "advance_to_sealed": 1.0, "rejected_on_sealed": 0.6}.get(h["status"], 0.0)
+            # only pre-sealed outcomes steer research: the generation view shows every sealed outcome as 'reached_sealed'
+            s["reward"] += {"reached_sealed": 1.0, "advance_to_sealed": 1.0}.get(h["status"], 0.0)
         total = sum(s["tested"] for s in stats.values()) + 1
         for f, s in stats.items():
             mean = s["reward"] / s["tested"] if s["tested"] else 0.5

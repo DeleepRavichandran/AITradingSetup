@@ -33,6 +33,7 @@ class ResearchBudget:
     max_backtests: int = 250
     max_wall_seconds: float = 900.0
     max_sealed_evaluations: int = 2
+    sealed_window_cap: int = 20         # sealed looks per window across ALL runs; then the window is spent (fresh batch needed)
     grid_points: int = 6
     walk_forward: bool = True
 
@@ -195,7 +196,9 @@ class ResearchLoop:
 
     def _sealed_evaluation(self, spec: StrategySpec, source: str, ev: Evidence) -> dict:
         """The only code path that reads the sealed window. Director-only, once per hypothesis."""
-        self.reg.claim_sealed(spec.id, "research_director")
+        self.reg.claim_sealed(spec.id, "research_director", spec.structural_hash(),
+                              window=f"{self.ds.content_hash}:{self.part.sealed_start}..{self.part.sealed_end}",
+                              window_cap=self.budget.sealed_window_cap)
         self.sealed_used += 1
         p = self.part
         e = self._evaluator(source, p.sealed_end)
@@ -278,7 +281,10 @@ class ResearchLoop:
             else:
                 reasons.append("sealed-evaluation budget exhausted; awaiting a later run")
         d = Decision(hypothesis_id=hid, decision=decision, reasons=reasons)
-        lesson = self.learning.reflect(spec, d, audit, risk)
+        # learning sees only the pre-sealed outcome: a sealed failure must not steer the next hypothesis (a directive to
+        # "test a structural variant" after rejected_on_sealed would tune research to the sealed set)
+        pre = Decision(hypothesis_id=hid, decision="advance_to_sealed" if passed else decision, reasons=[x for x in reasons if "SEALED" not in x])
+        lesson = self.learning.reflect(spec, pre, audit, risk)
         d.explanation = self._explain(spec, ev, audit, risk, decision, sealed, lesson)
         status = {"promoted_to_paper_candidate": "paper_candidate"}.get(decision, decision)
         self.reg.set_hypothesis_status(hid, status, "; ".join(reasons) or "passed all checks")

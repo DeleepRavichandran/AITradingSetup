@@ -54,6 +54,9 @@ class SealedAccessError(PermissionError):
     pass
 
 
+SEALED_STATUSES = ("paper_candidate", "promoted_to_paper_candidate", "rejected_on_sealed")
+
+
 class Registry:
     def __init__(self, path: Path):
         self.path = Path(path)
@@ -63,6 +66,11 @@ class Registry:
         self._lock = threading.RLock()
         with self._lock:
             self.db.executescript(SCHEMA)
+            cols = {r[1] for r in self.db.execute("PRAGMA table_info(sealed_access)")}
+            if "structural_hash" not in cols:          # older registries: sealed access was keyed by hypothesis id only
+                self.db.execute("ALTER TABLE sealed_access ADD COLUMN structural_hash TEXT")
+            if "window" not in cols:
+                self.db.execute("ALTER TABLE sealed_access ADD COLUMN window TEXT")
             self.db.commit()
 
     # ------------------------------------------------------------------ helpers
@@ -216,15 +224,32 @@ class Registry:
         return self._q("SELECT * FROM lessons ORDER BY id DESC LIMIT ?", (limit,))
 
     # ------------------------------------------------------------------ sealed set
-    def claim_sealed(self, hypothesis_id: str, requester: str) -> None:
-        """A hypothesis may be evaluated on the sealed set exactly once, and only by the director."""
+    def sealed_window_uses(self, window: str) -> int:
+        return self._q("SELECT COUNT(*) n FROM sealed_access WHERE window = ?", (window,))[0]["n"]
+
+    def claim_sealed(self, hypothesis_id: str, requester: str, structural_hash: str | None = None, window: str | None = None,
+                     window_cap: int | None = None) -> None:
+        """A hypothesis may be evaluated on the sealed set exactly once, and only by the director. The claim is keyed by
+        the rule structure as well as the id: the same rules under a new name (or a renamed methodology) get no second
+        look at the sealed set (review of 76d019b)."""
         if requester != "research_director":
             self.audit(requester, "SEALED_ACCESS_DENIED", hypothesis_id=hypothesis_id, reason="requester not permitted")
             raise SealedAccessError(f"{requester} may not access sealed data")
+        if window and window_cap is not None and self.sealed_window_uses(window) >= window_cap:
+            self.audit(requester, "SEALED_ACCESS_DENIED", hypothesis_id=hypothesis_id, reason=f"sealed window {window} spent")
+            raise SealedAccessError(f"sealed window {window} has been used {window_cap} times across all research: it is no longer "
+                                    "independent evidence; wait for fresh sessions after it (a new sealed batch)")
+        if structural_hash:
+            prev = self._q("SELECT hypothesis_id FROM sealed_access WHERE structural_hash = ?", (structural_hash,))
+            if prev:
+                self.audit(requester, "SEALED_ACCESS_DENIED", hypothesis_id=hypothesis_id,
+                           reason=f"same rule structure already evaluated as {prev[0]['hypothesis_id']}")
+                raise SealedAccessError(f"hypothesis {hypothesis_id} has the same rules as {prev[0]['hypothesis_id']}, "
+                                        "which already used the sealed evaluation")
         try:
             with self._lock:
-                self.db.execute("INSERT INTO sealed_access(created_at, hypothesis_id, run_id, requester) VALUES (?,?,?,?)",
-                                (now(), hypothesis_id, None, requester))
+                self.db.execute("INSERT INTO sealed_access(created_at, hypothesis_id, run_id, requester, structural_hash, window) "
+                                "VALUES (?,?,?,?,?,?)", (now(), hypothesis_id, None, requester, structural_hash, window))
                 self.db.commit()
         except sqlite3.IntegrityError:
             self.audit(requester, "SEALED_ACCESS_DENIED", hypothesis_id=hypothesis_id, reason="already evaluated once")
@@ -244,12 +269,28 @@ class Registry:
 
     # ------------------------------------------------------------------ what generation agents may read
     def generation_view(self) -> dict:
-        """Research memory visible to hypothesis-generating agents. Sealed-partition results are
-        excluded so the sealed set cannot leak into what gets proposed next."""
+        """Research memory visible to hypothesis-generating agents. Sealed-partition results are excluded so the
+        sealed set cannot leak into what gets proposed next. That includes the sealed VERDICT: a hypothesis that reached
+        the sealed set is shown as 'reached_sealed' whatever happened there, its reason and lesson say only that it
+        passed development and validation (review of 76d019b: statuses, reasons and lessons carried the sealed outcome,
+        and LearningAgent rewarded paper_candidate above rejected_on_sealed)."""
+        reached = {r["hypothesis_id"] for r in self._q("SELECT hypothesis_id FROM sealed_access")}
+
+        def hyp(h):
+            v = {k: h[k] for k in ("id", "family", "statement", "status", "status_reason", "structural_hash", "parent_id")}
+            if h["id"] in reached or h["status"] in SEALED_STATUSES:
+                v.update(status="reached_sealed", status_reason="passed development, validation and audit; sealed result withheld")
+            return v
+
+        def lesson(x):
+            if x.get("hypothesis_id") in reached:
+                return {**x, "outcome": "reached_sealed", "evidence": {},
+                        "text": f"[{x['family']}] {x['hypothesis_id']} passed development, validation and audit (sealed result withheld).",
+                        "next_step": "explore other structures; the sealed result is not available to research generation"}
+            return x
         return {
-            "lessons": self.lessons(100),
-            "hypotheses": [{k: h[k] for k in ("id", "family", "statement", "status", "status_reason", "structural_hash", "parent_id")}
-                           for h in self.hypotheses(300)],
+            "lessons": [lesson(x) for x in self.lessons(100)],
+            "hypotheses": [hyp(h) for h in self.hypotheses(300)],
             "runs": [{"hypothesis_id": r["hypothesis_id"], "family": r["family"], "partition": r["partition"],
                       "sharpe": (r["metrics"] or {}).get("sharpe"), "trades": (r["metrics"] or {}).get("trades")}
                      for r in self.runs(limit=500, include_sealed=False) if r["hypothesis_id"]],

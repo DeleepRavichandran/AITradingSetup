@@ -260,3 +260,42 @@ def test_research_loop_end_to_end_with_budgets_and_lineage(data_dir, tmp_path):
     assert len(reg.lessons()) >= len(out["results"]) and reg.experiment(out["experiment_id"])["status"] == "completed"
     tight = ResearchLoop(data_dir, tmp_path, reg, seed=2, budget=ResearchBudget(max_iterations=3, max_backtests=5)).run()
     assert tight["status"].startswith("budget_exhausted")
+
+
+def test_sealed_outcomes_do_not_reach_research_generation(tmp_path):
+    """Review of 76d019b, reproduced: generation_view exposed paper_candidate / rejected_on_sealed with SEALED_FAILED
+    reasons and outcome-specific lessons, LearningAgent rewarded them differently (1.0 vs 0.6), and sealed access was
+    keyed by hypothesis id so renamed rules got a second look."""
+    from agents.team import LearningAgent
+    reg = Registry(tmp_path / "r.sqlite")
+    for hid, status, h in (("good", "paper_candidate", "S1"), ("bad", "rejected_on_sealed", "S2")):
+        reg.add_hypothesis({"id": hid, "family": "trend", "hypothesis": hid, "falsification": "x"}, h, "e1")
+        reg.claim_sealed(hid, "research_director", h)
+        reg.set_hypothesis_status(hid, status, "SEALED_FAILED" if hid == "bad" else "passed all checks")
+        reg.add_lesson("trend", "rejected" if hid == "bad" else "survived", f"{hid} sealed sharpe -1", {"sealed": -1}, "variant", "e1", hid)
+    view = reg.generation_view()
+    hs = {h["id"]: h for h in view["hypotheses"]}
+    assert hs["good"]["status"] == hs["bad"]["status"] == "reached_sealed"
+    assert hs["good"]["status_reason"] == hs["bad"]["status_reason"] and "SEALED_FAILED" not in str(view)
+    ls = {x["hypothesis_id"]: x for x in view["lessons"]}
+    assert ls["good"]["text"].replace("good", "") == ls["bad"]["text"].replace("bad", "") and ls["bad"]["evidence"] == {}
+    sc = LearningAgent().family_scores(view, {})
+    assert sc["trend"]["mean_reward"] == 1.0                                       # identical reward whatever the sealed verdict
+    # the same rule structure under a new id gets no second sealed evaluation
+    reg.add_hypothesis({"id": "bad_renamed", "family": "trend", "hypothesis": "x", "falsification": "x"}, "S2", "e2")
+    with pytest.raises(SealedAccessError, match="same rules"):
+        reg.claim_sealed("bad_renamed", "research_director", "S2")
+    # operators still see the truth
+    assert {h["id"]: h["status"] for h in reg.hypotheses(10)}["bad"] == "rejected_on_sealed"
+
+
+
+def test_a_sealed_window_is_spent_after_its_cap_across_runs(tmp_path):
+    """Many hypotheses each taking one sealed look at the same window is data snooping across hypotheses: after the cap
+    the window is spent and adaptive research needs a fresh batch of sessions."""
+    reg = Registry(tmp_path / "r.sqlite")
+    for i in range(3):
+        reg.claim_sealed(f"h{i}", "research_director", f"S{i}", window="W1", window_cap=3)
+    with pytest.raises(SealedAccessError, match="spent|used 3 times"):
+        reg.claim_sealed("h3", "research_director", "S3", window="W1", window_cap=3)
+    reg.claim_sealed("h3", "research_director", "S3", window="W2", window_cap=3)          # a fresh batch is fine
