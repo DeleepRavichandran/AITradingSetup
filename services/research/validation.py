@@ -108,7 +108,7 @@ class Evaluator:
                 daily = eq.groupby(eq["ts"].dt.normalize())["equity"].last()
                 out.append({"ok": r.summary["status"] == "ok", "summary": r.summary, "run_id": r.run_id, "path": path,
                             "daily": daily, "error": r.summary["error"],
-                            "trades": [{"net": t["net"], "exit_ts": t["exit_ts"], "symbol": t["symbol"]} for t in r.trades()]})
+                            "trades": [{"net": t["net"], "exit_ts": t["exit_ts"], "symbol": t["symbol"], "entry_ts": t["entry_ts"]} for t in r.trades()]})
             except Exception as ex:
                 out.append({"ok": False, "error": f"{type(ex).__name__}: {ex}"})
         return out

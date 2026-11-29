@@ -16,8 +16,9 @@ class _Rewrite(ast.NodeTransformer):
         self.features, self.params = features, params
 
     def visit_Call(self, node: ast.Call):
-        if isinstance(node.func, ast.Name) and node.func.id == "prev":
-            return ast.Subscript(ast.Name("pf", ast.Load()), ast.Constant(node.args[0].id), ast.Load())
+        if isinstance(node.func, ast.Name) and node.func.id in ("prev", "prev2", "prev3"):
+            frame = {"prev": "pf", "prev2": "pf2", "prev3": "pf3"}[node.func.id]
+            return ast.Subscript(ast.Name(frame, ast.Load()), ast.Constant(node.args[0].id), ast.Load())
         return self.generic_visit(node)
 
     def visit_Name(self, node: ast.Name):
@@ -49,6 +50,8 @@ def generate_source(spec: StrategySpec) -> str:
             lines.append(f'            "{f.name}": ind.{f.fn}(a["{f.source}"], {win(f)}),')
     need = " + ".join(["2"] + [f"{win(f)} * {12 if f.fn in ('rsi', 'ema', 'atr') else 1}" for f in spec.features])
     max_hold = f"age[s] >= {spec.max_hold}" if spec.max_hold else "False"
+    both = spec.entry + " " + spec.exit
+    lag2, lag3 = "prev2(" in both, "prev3(" in both
     protect = []
     if spec.stop_loss_pct or spec.take_profit_pct:
         protect.append("    def on_fill(self, ctx, fill):")
@@ -101,7 +104,9 @@ class {class_name(spec)}(Strategy):
         for s in ctx.universe({spec.universe!r}):
             f = self.features(ctx, s, 0)
             pf = self.features(ctx, s, 1)
-            if f is None or pf is None:
+            pf2 = self.features(ctx, s, 2) if {lag2} else None
+            pf3 = self.features(ctx, s, 3) if {lag3} else None
+            if f is None or pf is None or ({lag2} and pf2 is None) or ({lag3} and pf3 is None):
                 continue
             if ctx.position(s) > 0:
                 age[s] = age.get(s, 0) + 1

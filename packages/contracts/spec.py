@@ -6,7 +6,7 @@ Python strategy module, which is then statically validated and executed only in 
 
 Expression language (entry / exit): a single Python *expression* using
     names      feature names, the price fields open/high/low/close/volume, and parameter names
-    prev(x)    the value of feature x one bar earlier
+    prev(x)    the value of feature x one bar earlier; prev2(x), prev3(x) two and three bars earlier
     operators  + - * /   < <= > >= == !=   and or not   abs() min() max()
 Anything else (attribute access, subscripts, calls to other functions, lambdas, ...) is rejected.
 """
@@ -23,7 +23,8 @@ FEATURE_FNS = {"sma", "ema", "rsi", "stdev", "zscore", "roc", "highest", "lowest
 _ALLOWED_NODES = (ast.Expression, ast.BoolOp, ast.And, ast.Or, ast.UnaryOp, ast.Not, ast.USub, ast.BinOp, ast.Add,
                   ast.Sub, ast.Mult, ast.Div, ast.Compare, ast.Lt, ast.LtE, ast.Gt, ast.GtE, ast.Eq, ast.NotEq,
                   ast.Name, ast.Load, ast.Constant, ast.Call)
-_ALLOWED_CALLS = {"prev", "abs", "min", "max"}
+LAG_CALLS = {"prev": 1, "prev2": 2, "prev3": 3}
+_ALLOWED_CALLS = set(LAG_CALLS) | {"abs", "min", "max"}
 
 
 class ExpressionError(ValueError):
@@ -42,8 +43,8 @@ def parse_expression(expr: str, names: set[str]) -> ast.Expression:
         if isinstance(node, ast.Call):
             if not isinstance(node.func, ast.Name) or node.func.id not in _ALLOWED_CALLS or node.keywords:
                 raise ExpressionError(f"only {sorted(_ALLOWED_CALLS)} may be called in {expr!r}")
-            if node.func.id == "prev" and not (len(node.args) == 1 and isinstance(node.args[0], ast.Name)):
-                raise ExpressionError("prev() takes exactly one feature name")
+            if node.func.id in LAG_CALLS and not (len(node.args) == 1 and isinstance(node.args[0], ast.Name)):
+                raise ExpressionError(f"{node.func.id}() takes exactly one feature name")
         if isinstance(node, ast.Constant) and not isinstance(node.value, (int, float, bool)):
             raise ExpressionError(f"only numeric constants are allowed in {expr!r}")
         if isinstance(node, ast.Name) and node.id not in names and node.id not in _ALLOWED_CALLS:
@@ -125,6 +126,53 @@ class StrategySpec(BaseModel):
             if k not in self.params:
                 raise ValueError(f"param_grid key {k!r} is not a declared parameter")
         return self
+
+    def canonical(self) -> dict:
+        """The rule with cosmetic differences removed: features renamed by what they compute (fn, source, window),
+        commutative and/or operands sorted, comparisons written one way round (a > b becomes b < a), family, ids and
+        prose dropped. Two specs with the same canonical form are the same research claim (semantic deduplication)."""
+        win = lambda f: (f"p:{self.params[f.n]:g}" if isinstance(f.n, str) and f.n not in self.param_grid else
+                         f"grid:{sorted(self.param_grid[f.n])}" if isinstance(f.n, str) else f"{int(f.n)}")
+        canon = {f.name: f"{f.fn}_{f.source}_{win(f)}".replace(".", "_").replace(":", "_").replace("[", "").replace("]", "")
+                 .replace(",", "_").replace(" ", "") for f in self.features}
+        fixed = {k: v for k, v in self.params.items() if k not in self.param_grid}
+
+        class _C(ast.NodeTransformer):
+            def visit_Name(self, n):
+                if n.id in canon:
+                    return ast.copy_location(ast.Name(canon[n.id], ast.Load()), n)
+                if n.id in fixed:
+                    return ast.copy_location(ast.Constant(float(fixed[n.id])), n)
+                return n
+
+            def visit_Constant(self, n):
+                return ast.copy_location(ast.Constant(float(n.value)) if isinstance(n.value, (int, float)) and not isinstance(n.value, bool) else n, n)
+
+            def visit_Compare(self, n):
+                self.generic_visit(n)
+                if len(n.ops) == 1 and isinstance(n.ops[0], (ast.Gt, ast.GtE)):
+                    op = ast.Lt() if isinstance(n.ops[0], ast.Gt) else ast.LtE()
+                    return ast.copy_location(ast.Compare(n.comparators[0], [op], [n.left]), n)
+                return n
+
+            def visit_BoolOp(self, n):
+                self.generic_visit(n)
+                flat = []
+                for v in n.values:                      # (a and (b and c)) == (a and b and c)
+                    flat += v.values if isinstance(v, ast.BoolOp) and type(v.op) is type(n.op) else [v]
+                n.values = sorted(flat, key=ast.dump)
+                return n
+
+        def norm(expr):
+            return ast.dump(_C().visit(ast.parse(expr.strip(), mode="eval")))
+        return {"universe": self.universe, "interval": self.interval, "features": sorted(canon.values()),
+                "entry": norm(self.entry), "exit": norm(self.exit), "max_hold": self.max_hold,
+                "stop": self.stop_loss_pct, "take": self.take_profit_pct, "positions": self.sizing.max_positions,
+                "grid": {canon_name: sorted(v) for k, v in self.param_grid.items()
+                         for canon_name in [next((canon[f.name] for f in self.features if f.n == k), k)]}}
+
+    def semantic_hash(self) -> str:
+        return hashlib.sha256(json.dumps(self.canonical(), sort_keys=True, default=str).encode()).hexdigest()[:16]
 
     def structural_hash(self) -> str:
         """Identity of the rule itself (ignores id/version/prose) — used to avoid re-testing duplicates."""

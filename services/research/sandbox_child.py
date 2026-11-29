@@ -41,7 +41,7 @@ def main(work: str) -> int:
             results.append({"id": job.get("id"), "kind": "backtest", "ok": r.summary["status"] == "ok", "run_id": r.run_id,
                             "summary": r.summary, "path": saved,
                             "daily_equity": {"dates": [str(d.date()) for d in daily.index], "values": [float(x) for x in daily]},
-                            "trades": [{"net": t["net"], "exit_ts": t["exit_ts"], "symbol": t["symbol"]} for t in r.trades()]})
+                            "trades": [{"net": t["net"], "exit_ts": t["exit_ts"], "symbol": t["symbol"], "entry_ts": t["entry_ts"]} for t in r.trades()]})
         except Exception as ex:  # report, do not crash the batch
             results.append({"id": job.get("id"), "kind": job.get("kind", "backtest"), "ok": False,
                             "error": f"{type(ex).__name__}: {ex}"})
