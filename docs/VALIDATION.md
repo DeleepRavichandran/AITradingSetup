@@ -114,3 +114,19 @@ Neither has run on this code yet.
    - A real-data run in which B beats A and B0 on the sealed holdout and forward, with intervals above zero after costs. That would show the brain does select better.
    - Shadow B behind A over 60 or more sessions would show uncertainty-awareness does not help.
    - Any S1 or anchor alarm on the laptop would show that the integrity guarantees have a gap.
+
+
+## Review of 76d019b (2026-11-29): all reproduced, none disproved
+
+| Finding | Reproduced | Fix |
+|---|---|---|
+| Sealed verdicts reached research generation (statuses, reasons and lessons in `generation_view`; `family_scores` 1.0 vs 0.6; a "structural variant" directive after `rejected_on_sealed`) | Yes, in code | Generation sees "reached_sealed" with neutral text. Learning reflects on the pre-sealed decision only. |
+| Renamed rules could take a second sealed look (access keyed by hypothesis id) | Yes | Sealed access is keyed by rule structure too; each sealed window has a cap across all runs, after which a fresh batch is needed |
+| B0 calibrated on every counted session, holdout included | Yes | Calibrated on development sessions only |
+| No forward B0 | Yes | Forward B0 shadow, frozen at start from the development calibration |
+| B tested mostly smaller sizing | Yes | B (bc-1.2) applies the brain's mandatory uncertainty gates at decision time. "No positive edge" needs proven trades, so nothing deadlocks. |
+| Optional stopping on a growing holdout | Yes | Alpha spending: look k uses alpha/2^k |
+| Fingerprints hashed labels and dates, not observations | Yes | `data_fingerprint` hashes every value |
+| Incremental value over momentum was checked in development only | Yes | Also required on the holdout |
+| Research priority mixed units | Yes | Benefit in bps per session if true x P(true) / sessions needed; unmeasured benefits flagged |
+| Dataset overwrite destroyed cited evidence | Yes | Staging plus atomic rename; the previous version is archived under `_versions/<id>/<content_hash>` |
