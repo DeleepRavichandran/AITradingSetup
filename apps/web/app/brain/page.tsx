@@ -11,6 +11,7 @@ const yn = (v: any) => (v === true ? "pass" : v === false ? "fail" : "unknown");
 
 export default function Brain() {
   const q = useApi<any>("/brain", 120000);
+  const desk = useApi<any>("/research/desk", 120000);
   const cs = useApi<any>("/research/concepts", 300000).data;
   const csRows = (cs?.results || []).filter((r: any) => r.horizon === 6);
   const d = q.data;
@@ -127,6 +128,21 @@ export default function Brain() {
               <span><b>{r.methodology}</b>: {r.action}<span className="st">{r.why}</span></span></li>)}</ul></div>
           </section>
         </div>
+
+        <section className="vp" style={{ marginTop: 14 }} aria-labelledby="dk-h">
+          <div className="h"><div><h2 id="dk-h">Research desk: methodologies found and tested</h2><div className="sub2">Discovered in open research (arXiv, OpenAlex) or supplied by you; a claim is never evidence; incomplete rules are not filled in</div></div>
+            {desk.data && <Tag tone="" testid="desk-counts">{desk.data.report.sources} sources · {desk.data.report.cards} cards</Tag>}</div>
+          {desk.data?.cards?.length ? <div className="tw" tabIndex={0} aria-label="Research desk cards (scrollable)" style={{ ["--mh" as any]: "420px" }}><table data-testid="desk-cards">
+            <thead><tr><th>Methodology</th><th>Source</th><th>Rule (as stated)</th><th>Status</th></tr></thead>
+            <tbody>{desk.data.cards.filter((c: any) => c.research_status !== "incomplete").concat(desk.data.cards.filter((c: any) => c.research_status === "incomplete").slice(0, 6)).map((c: any) =>
+              <tr key={c.id}><td><b>{c.mechanism}</b>{c.interpreted?.length ? <div className="dim" style={{ fontSize: 12 }}>interpreted: {c.interpreted.join("; ")}</div> : null}
+                {c.missing?.length ? <div className="dim" style={{ fontSize: 12 }}>missing: {c.missing.join("; ")}</div> : null}</td>
+                <td>{c.source.url ? <a href={c.source.url} target="_blank" rel="noreferrer noopener">{c.source.title}</a> : c.source.title}<div className="dim" style={{ fontSize: 12 }}>{c.source.provider}{c.source.published ? `, ${c.source.published}` : ""}</div></td>
+                <td style={{ fontSize: 12 }}>{c.source_rule}</td>
+                <td><Tag tone={c.research_status.startsWith("rejected") ? "no" : c.research_status.startsWith("paper") ? "ok" : "wait"}>{c.research_status}</Tag>
+                  {c.synthetic_data ? <div className="dim" style={{ fontSize: 12 }}>tested on synthetic data only</div> : null}</td></tr>)}</tbody></table></div>
+            : <p className="empty">The research desk has not run yet. On the laptop, outside market hours: research-desk.</p>}
+        </section>
 
         <section className="vp" style={{ marginTop: 14 }} aria-labelledby="ni-h">
           <div className="h"><div><h2 id="ni-h">Not built yet</h2><div className="sub2">Stated plainly so no page implies more than exists</div></div></div>

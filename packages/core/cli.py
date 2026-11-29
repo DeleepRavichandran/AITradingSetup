@@ -21,6 +21,11 @@ def main(argv: list[str] | None = None) -> int:
     r = sub.add_parser("research", help="run the autonomous research loop")
     r.add_argument("--iterations", type=int, default=3); r.add_argument("--max-backtests", type=int, default=300)
     r.add_argument("--dataset", default="synthetic_v1"); r.add_argument("--seed", type=int, default=0)
+    rd = sub.add_parser("research-desk", help="Head of Desk: discover published methodologies, verify and research them (outside market hours)")
+    rd.add_argument("--max-tasks", type=int, default=10); rd.add_argument("--dataset", default="synthetic_v1")
+    rd.add_argument("--retry-failed", action="store_true")
+    ls_ = sub.add_parser("level-study", help="NIFTY 0.4011%% level: market-behaviour study on the stored 1-minute history")
+    ls_.add_argument("--dataset", default="angel_minute"); ls_.add_argument("--symbol", default="NIFTY 50")
     q = sub.add_parser("quality", help="data-quality report for a dataset"); q.add_argument("dataset"); q.add_argument("--interval", default="1d")
     i = sub.add_parser("import-bhavcopy", help="import NSE bhavcopy files you are licensed to use")
     i.add_argument("dataset_id"); i.add_argument("files", nargs="+"); i.add_argument("--licence", required=True)
@@ -139,6 +144,33 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"  {t['entry_ts'][:10]} -> {t['exit_ts'][:10]}  {t['symbol']:<22} qty {t['qty']:>6}  {t['entry_price']:>10.2f} -> {t['exit_price']:>10.2f}"
                       f"  net {t['net']:>12,.2f}  ({t['exit_reason']})")
         print(f"artefacts: {path}")
+    elif a.cmd == "research-desk":
+        import json as _j
+        from nseql.research.desk import HeadOfDesk
+        from nseql.research.registry import Registry
+        from nseql.screening.history_validation import market_session_on
+        desk = HeadOfDesk(Registry(s.registry_path), s.data_dir, s.experiments_dir, a.dataset, busy=market_session_on)
+        if a.retry_failed:
+            print("requeued", desk.retry_failed())
+        out = desk.run(a.max_tasks)
+        for r in out["ran"]:
+            print(_j.dumps({k: v for k, v in r.items() if k != "result"} | {"result": {k: v for k, v in (r.get("result") or {}).items()
+                                                                                 if k not in ("verification", "trace")}}, default=str)[:600])
+        print(_j.dumps(out["report"], indent=1, default=str))
+        return 0
+    elif a.cmd == "level-study":
+        import json as _j
+        from nseql.data.store import Dataset
+        from nseql.screening import level_study as LS
+        ds = Dataset(s.data_dir / a.dataset)
+        if a.symbol not in ds.symbols("1m"):
+            print(f"{a.symbol} 1-minute bars are not in dataset {a.dataset}; run history-validate first (it imports NIFTY 50)"); return 2
+        rep = LS.study(ds.bars(a.symbol, "1m"), f"{a.dataset}:{a.symbol} ({'SYNTHETIC' if ds.synthetic else 'real'})")
+        out = s.experiments_dir / "research" / "level_study.json"
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(_j.dumps(rep, indent=1, default=str))
+        print(_j.dumps({k: rep[k] for k in ("status", "sessions", "claim") if k in rep}, indent=1, default=str)); print("saved", out)
+        return 0
     elif a.cmd == "research":
         from nseql.agents.llm import default_client
         from nseql.research.loop import ResearchBudget, ResearchLoop, SandboxUnavailable

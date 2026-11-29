@@ -2147,6 +2147,22 @@ def create_app() -> FastAPI:
         from nseql.screening import feature_study as FS
         return clean(FS.latest(st.exp_dir))
 
+    @api.get("/research/desk")
+    def research_desk():
+        """Head of Desk (read-only): its report, recent knowledge cards with provenance and research status, and the task
+        queue. Started by the laptop's `research-desk` command outside market hours; nothing here trades."""
+        from nseql.research.desk import report
+        reg = st.registry
+        cards = [{"id": c["id"], "research_status": c["research_status"], "mechanism": c["mechanism"], "duplicate_of": c.get("duplicate_of"),
+                  "source": {k: c["card"]["source"].get(k) for k in ("provider", "kind", "url", "title", "published", "licence")},
+                  "source_rule": c["card"].get("source_rule"), "interpretation": c["card"].get("interpretation"),
+                  "interpreted": c["card"].get("interpreted"), "missing": c["card"].get("missing"),
+                  "claimed_performance": c["card"].get("claimed_performance"), "evidence": c["card"].get("evidence"),
+                  "synthetic_data": c["card"].get("synthetic_data")} for c in reg.cards(60)]
+        return clean({"report": report(reg), "cards": cards,
+                      "tasks": [{k: t[k] for k in ("id", "kind", "status", "attempts", "created_at", "finished_at")} | {"topic": t["payload"].get("topic")}
+                                for t in reg.tasks(limit=500)][-40:]})
+
     @api.get("/research/concepts")
     def research_concepts():
         """Latest concept study: every market-structure concept against zero after costs, its simpler rule and random timing."""

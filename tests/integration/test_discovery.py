@@ -107,3 +107,32 @@ def test_desk_cycle_is_persistent_and_deduplicates(tmp_path):
     assert [t["kind"] for t in Registry(tmp_path / "r.sqlite").tasks("queued")] == ["research"]
     busy = HeadOfDesk(reg, DATA, tmp_path, "synthetic_v1", get=_fake_get, busy=lambda: True, log=lambda m: None).run(5)
     assert busy["ran"][0]["paused"].startswith("market session")                         # research yields to trading
+
+
+def _nifty(days=80, seed=3, plant=False):
+    import numpy as np
+    import pandas as pd
+    rng = np.random.default_rng(seed)
+    out = []
+    for k, d in enumerate(pd.bdate_range("2026-01-05", periods=days)):
+        ts = pd.date_range(f"{d.date()} 09:16", f"{d.date()} 15:30", freq="1min")
+        px = 22000 * np.exp(np.cumsum(rng.normal(0, 0.0006, len(ts))))
+        if plant:                                         # a real bounce exactly at 0.4011% below the 09:20 close
+            ref = px[4]
+            lv = ref * (1 - 0.004011)
+            hit = np.where(px[5:] <= lv)[0]
+            if len(hit):
+                i = 5 + hit[0]
+                px[i:i + 16] = lv * (1 + np.linspace(0, 0.004, 16)[:len(px[i:i + 16])])
+                px[i + 16:] = px[i + 16:] / px[i + 16] * px[i + 15] if i + 16 < len(px) else px[i + 16:]
+        out.append(pd.DataFrame({"ts": ts, "open": px, "high": px * 1.0001, "low": px * 0.9999, "close": px, "volume": 0}))
+    return pd.concat(out, ignore_index=True)
+
+
+def test_nifty_level_study_finds_nothing_in_noise_and_finds_a_planted_reaction():
+    from nseql.screening import level_study as LS
+    noise = LS.study(_nifty(), "synthetic noise")
+    assert noise["status"] in ("no abnormal behaviour found", "insufficient evidence")
+    planted = LS.study(_nifty(plant=True, days=120), "synthetic with a planted bounce")
+    assert planted["status"].startswith("abnormal behaviour") and planted["claim"]["reversal_share"] > 0.5, planted
+    assert "no entry or exit rule" in planted["note"]
