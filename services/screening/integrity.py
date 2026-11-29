@@ -662,7 +662,7 @@ def candidate_fingerprint(chl: dict, exp_dir: Path) -> dict:
 
 
 # ================================================================================================ 6. bias audit
-TRADING_SOURCES = ("engine.py", "scheduler.py", "execution.py", "allocator.py", "challenger.py", "features.py")
+TRADING_SOURCES = ("engine.py", "scheduler.py", "execution.py", "allocator.py", "challenger.py", "features.py", "uncertainty_gates.py")
 
 
 def _lookahead(account: Path) -> dict:

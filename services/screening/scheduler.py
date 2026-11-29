@@ -296,7 +296,7 @@ class MinuteScheduler:
         why = ("warm-up history (before live start)" if warm else
                f"catch-up: decided {lag_dec:.0f} s after the candle closed (retrospective; not traded)" if catch_up else "kill switch engaged")
         if self.engine.x.rules is not None and self.engine.x.rules.uncertainty_gates and not warm:
-            from nseql.screening.brain import gate_context
+            from nseql.screening.uncertainty_gates import gate_context
             self.engine.x.gate_ctx = gate_context(self.store.db, minute, lag_dec, len(known), len(self.reg.symbols), catch_up,
                                                   self._vol_cache)
         from nseql.screening import journal as jn

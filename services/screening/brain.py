@@ -34,10 +34,6 @@ import pandas as pd
 from nseql.screening import integrity as I
 
 VERSION = "brain-1.0"
-FRESH_LAG_S = 55            # same bound as the scheduler's catch-up rule
-COMPLETE_SHARE = 0.9
-OOD_MIN_SESSIONS = 10
-OOD_BAND = (2.5, 97.5)
 ALTERNATIVES = (            # predeclared; never chosen after seeing outcomes
     ("exit 15 min after entry", 0, 15), ("exit 30 min after entry", 0, 30), ("exit 60 min after entry", 0, 60),
     ("exit at 15:15", 0, None), ("enter 1 min later, same exit", 1, "same"), ("enter 5 min later, same exit", 5, "same"),
@@ -48,42 +44,12 @@ KNOWLEDGE_SOURCES = ("ledger", "integrity", "daily_review", "operator", "concept
 LEVELS = ("observed fact", "heuristic interpretation", "statistically supported finding")
 
 
+from nseql.screening.uncertainty_gates import COMPLETE_SHARE, FRESH_LAG_S, OOD_BAND, OOD_MIN_SESSIONS  # noqa: E402,F401
+
 # ================================================================================================ 1. uncertainty gates
-def _market_vol(db: sqlite3.Connection, day: str) -> pd.Series:
-    """Median absolute 1-minute return across the watchlist, averaged from the open up to each minute (point in time)."""
-    b = pd.read_sql_query("SELECT symbol, ts, close FROM events WHERE late=0 AND ts >= ? AND ts < ? ORDER BY symbol, ts",
-                          db, params=(day, I._next(day)))
-    if b.empty:
-        return pd.Series(dtype=float)
-    p = b.pivot_table(index="ts", columns="symbol", values="close").sort_index()
-    r = np.log(p).diff().abs().median(axis=1)
-    v = r.expanding().mean()
-    v.index = pd.to_datetime(v.index).hour * 60 + pd.to_datetime(v.index).minute
-    return v[~v.index.duplicated(keep="last")]
-
-
-def gate_context(db: sqlite3.Connection, minute: str, lag_dec: float, have: int, expected: int, catch_up: bool,
-                 cache: dict) -> dict:
-    """The minute-level uncertainty gates at decision time, from data available then (bars up to this minute; earlier
-    sessions' volatility). Used by variant B's executor; identical definitions to gate_table."""
-    day, m = minute[:10], pd.Timestamp(minute).hour * 60 + pd.Timestamp(minute).minute
-    fresh = bool(lag_dec <= FRESH_LAG_S and not catch_up)
-    complete = None if not expected else bool(have / expected >= COMPLETE_SHARE)
-    if "days" not in cache or cache.get("asof") != day:
-        cache["days"] = [r[0] for r in db.execute("SELECT DISTINCT substr(ts,1,10) FROM events WHERE late=0 AND ts < ? ORDER BY 1", (day,))]
-        cache["asof"] = day
-        for d in cache["days"]:
-            if d not in cache:
-                cache[d] = _market_vol(db, d)
-    prior = [v[v.index <= m].iloc[-1] for d in cache["days"] for v in [cache[d]] if len(v[v.index <= m])]
-    now_v = _market_vol(db, day)
-    now_v = now_v[now_v.index <= m]
-    if len(now_v) == 0 or len(prior) < OOD_MIN_SESSIONS:
-        familiar = None
-    else:
-        lo, hi = np.percentile(prior, OOD_BAND)
-        familiar = bool(lo <= now_v.iloc[-1] <= hi)
-    return {"fresh": fresh, "complete": complete, "familiar": familiar}
+# _market_vol and gate_context live in uncertainty_gates.py: the trading path (variant B) uses them, and trading code
+# must never import this module (it reads research and shadow stores; test_12 of the VEGA brain tests).
+from nseql.screening.uncertainty_gates import _market_vol, gate_context  # noqa: E402,F401
 
 
 def gate_table(account: Path, rt: pd.DataFrame | None = None) -> pd.DataFrame:
