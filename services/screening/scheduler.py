@@ -303,8 +303,14 @@ class MinuteScheduler:
         snap = {k: np.array(v, copy=True) for k, v in self.engine.state().items()}   # restored if the ledger write fails
         ctx = jn.context(self.engine)                    # market state known at decision time (before this minute's bar)
         t0 = time.perf_counter()
+        # catch-up: exits stay possible (a stop must not wait for the feed), filling only on a bar that OPENS after the
+        # real decision time: minute stamp >= ceil(decision) + 1 (bars are stamped at their end)
+        nb = None
+        if catch_up and not killed:
+            why = f"catch-up: decided {lag_dec:.0f} s after the candle closed (retrospective; no new buys, exits fill after the decision)"
+            nb = int(np.ceil(decided.value / 60_000_000_000)) + 1
         res = self.engine.step(pd.Timestamp(minute), sy, *cols, allow_orders=allow, block_reason=why,
-                               reduce_only=killed and not warm and not catch_up)
+                               reduce_only=killed and not warm and not catch_up, exit_not_before=nb)
         lat = (time.perf_counter() - t0) * 1000
         if res.status == "duplicate":
             return {"minute": minute, "status": "duplicate", "latency_ms": lat}

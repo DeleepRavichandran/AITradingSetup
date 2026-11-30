@@ -449,7 +449,8 @@ class Executor:
                 done.append(self._close_order(i, "partial" if self.ord_fill[i] > 0 else "cancelled", f"{why}: rest of the buy cancelled before the next bar"))
         em = int(ts.value // 60_000_000_000)
         delay = self.cfg.delay_bars if self.cfg else 0
-        idx = np.flatnonzero((e.pend != 0) & has_bar[r.sym] & (e.pend_key < em - delay))
+        nb = getattr(e, "pend_nb", None)
+        idx = np.flatnonzero((e.pend != 0) & has_bar[r.sym] & (e.pend_key < em - delay) & ((nb <= em) if nb is not None else True))
         if not len(idx):
             return fills, self._expire(ts, done)
         if self.cfg is None:                                        # simple: whole order at the open

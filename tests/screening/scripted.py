@@ -34,7 +34,7 @@ class ScriptedEngine(ScreeningEngine):
         super().__init__(reg, exec_cfg, portfolio)
         self.script, self.fixed_qty = script, qty or {}
 
-    def step(self, ts, symbols, o, h, lo, c, v, *, allow_orders=True, block_reason="kill switch engaged", reduce_only=False):
+    def step(self, ts, symbols, o, h, lo, c, v, *, allow_orders=True, block_reason="kill switch engaged", reduce_only=False, exit_not_before=None):
         ts = pd.Timestamp(ts)
         em = self.epoch_min(ts)
         if em <= self.last_minute:
@@ -63,7 +63,9 @@ class ScriptedEngine(ScreeningEngine):
             res.events.append(ev)
         self.x.qty_cap = {i: q for i, q in self.fixed_qty.items()}
         try:
-            res.orders = self.x.submit(act, {i: dec[i] for i in act}, em, allow_orders, block_reason, *((reduce_only,) if _SUBMIT_RO else ()))
+            res.orders = (self.submit_orders(act, {i: dec[i] for i in act}, em, allow_orders, block_reason, reduce_only, exit_not_before)
+                          if _SUBMIT_RO and hasattr(self, "submit_orders") else
+                          self.x.submit(act, {i: dec[i] for i in act}, em, allow_orders, block_reason, *((reduce_only,) if _SUBMIT_RO else ())))
         finally:
             self.x.qty_cap = None
         self.last_minute = em

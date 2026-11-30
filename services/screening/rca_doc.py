@@ -218,6 +218,44 @@ def weekly(exp_dir: Path, day: str) -> tuple[str, str]:
     return "\n".join(L), label
 
 
+def data_quality(account: Path, day: str) -> dict | None:
+    """What the feed delivered and how late the decisions were, from the account's own store (2026-11-27: 354 late
+    candles and 163 catch-up minutes made Friday a data day as much as a trading day, and the RCA did not say so)."""
+    import sqlite3
+    db = Path(account) / "screening.sqlite"
+    if not db.exists():
+        return None
+    con = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
+    try:
+        nxt = (date.fromisoformat(day) + timedelta(days=1)).isoformat()
+        cyc = con.execute("SELECT mode, lag_s FROM cycles WHERE status='processed' AND minute >= ? AND minute < ?", (day, nxt)).fetchall()
+        ev = con.execute("SELECT COUNT(*), SUM(late), COUNT(DISTINCT symbol) FROM events WHERE ts >= ? AND ts < ?", (day, nxt)).fetchone()
+    finally:
+        con.close()
+    if not cyc and not ev[0]:
+        return None
+    lags = sorted(l for _, l in cyc if l is not None)
+    syms = ev[2] or 0
+    return {"minutes": len(cyc), "catch_up": sum(1 for m, _ in cyc if m == "catch-up"),
+            "lag_p50_s": lags[len(lags) // 2] if lags else None, "lag_max_s": lags[-1] if lags else None,
+            "bars": ev[0], "late_bars": int(ev[1] or 0), "symbols": syms, "missing_bars": max(0, syms * 375 - (ev[0] or 0))}
+
+
+def data_section(dq: dict | None) -> str:
+    if not dq:
+        return ""
+    bad = dq["catch_up"] > 10 or dq["late_bars"] > 50
+    L = ["", "## 11. Data quality (what the feed delivered)", "",
+         f"- {dq['minutes']} minutes processed; **{dq['catch_up']} catch-up** (decided too late to trade new buys)"
+         + (f", {dq['catch_up'] / max(dq['minutes'], 1):.0%} of the session" if dq["minutes"] else ""),
+         f"- Candles: {dq['bars']:,} from {dq['symbols']} stocks; **{dq['late_bars']} arrived late**; about {dq['missing_bars']} missing",
+         f"- Decision lag: median {dq['lag_p50_s']:.0f} s, worst {dq['lag_max_s']:.0f} s" if dq["lag_p50_s"] is not None else "- Decision lag: not recorded"]
+    if bad:
+        L.append("- **This was a data-quality day:** part of the result reflects the feed, not the strategy. Check the feed errors "
+                 "(Angel One rate limits) before drawing conclusions about the trades.")
+    return "\n".join(L) + "\n"
+
+
 def write(exp_dir: Path, rev: dict, out_dir: Path) -> dict:
     """Write the daily RCA and refresh the week's RCA. Returns the paths."""
     p = Path(out_dir) / "RCA.md"
@@ -234,6 +272,7 @@ def write(exp_dir: Path, rev: dict, out_dir: Path) -> dict:
                           f"- Bot trades: {e['bot_trades_selected']} in selected stocks ({INR(e['bot_net_selected'])}), "
                           f"{e['bot_trades_others']} in the rest ({INR(e['bot_net_others'])})",
                           "- One day decides nothing: a reading needs 20 on-time sessions.", ""])
+    doc += data_section(data_quality(Path(exp_dir) / "screening" / rev["account"], rev["day"]))
     p.write_text(doc, encoding="utf-8")
     md, label = weekly(exp_dir, rev["day"])
     w = Path(exp_dir) / "daily_review" / "_weekly" / f"{label}.md"

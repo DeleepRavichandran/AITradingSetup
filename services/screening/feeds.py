@@ -63,9 +63,12 @@ class BrokerMinutePoller:
         else:
             batch = self.tokens if n <= cap else [self.tokens[(self.cursor + k) % n] for k in range(cap)]
             self.cursor = (self.cursor + len(batch)) % max(n, 1)
-        t0, reqs = self._clock(), 0
-        for t in batch:
+        t0, reqs, skipped = self._clock(), 0, []
+        for k, t in enumerate(batch):
             s = t["symbol"]
+            if self._clock() - t0 > self.budget_s:               # over the minute's budget: the rest wait for the next
+                skipped = [x["symbol"] for x in batch[k:]]       # minute (they then get both bars) instead of making
+                break                                            # every later decision late (2026-11-27)
             since = self.last.get(s, max(day_open, now - pd.Timedelta(minutes=self.lookback)) - pd.Timedelta(minutes=1))
             reqs += 1
             try:
@@ -82,7 +85,8 @@ class BrokerMinutePoller:
                             "close": float(r.close), "volume": float(r.volume)})
             if len(df):
                 self.last[s] = df["ts"].iloc[-1]
-        self.last_cycle = {"requests": reqs, "seconds": round(self._clock() - t0, 3), "polled": len(batch), "retry": need is not None}
+        self.last_cycle = {"requests": reqs, "seconds": round(self._clock() - t0, 3), "polled": len(batch) - len(skipped),
+                           "retry": need is not None, "skipped_over_budget": skipped}
         self.status = f"ok: {len(out)} new bars, {len(self.errors)} symbol error(s)" if not self.errors or out else \
             f"errors on {len(self.errors)} symbol(s): {next(iter(self.errors.values()))}"
         return out

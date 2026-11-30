@@ -103,7 +103,7 @@ class ChallengerEngine(ScreeningEngine):
 
     # ------------------------------------------------------------------ one minute
     def step(self, ts: pd.Timestamp, symbols: list[str], o, h, lo, c, v, *, allow_orders: bool = True,
-             block_reason: str = "kill switch engaged", reduce_only: bool = False) -> MinuteResult:
+             block_reason: str = "kill switch engaged", reduce_only: bool = False, exit_not_before: int | None = None) -> MinuteResult:
         ts = pd.Timestamp(ts)
         em = self.epoch_min(ts)
         if em <= self.last_minute:
@@ -186,7 +186,7 @@ class ChallengerEngine(ScreeningEngine):
             res.signals.append((i, DECISIONS[dec[i]], float(fe.last_close[r.sym[i]]), names[reason[i]]))
         self.x.qty_cap = cap
         try:
-            res.orders = self.x.submit(act, {i: DECISIONS[dec[i]] for i in act}, em, allow_orders, block_reason, reduce_only)
+            res.orders = self.submit_orders(act, {i: DECISIONS[dec[i]] for i in act}, em, allow_orders, block_reason, reduce_only, exit_not_before)
         finally:
             self.x.qty_cap = None
         self.last_minute = em

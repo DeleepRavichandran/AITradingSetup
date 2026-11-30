@@ -421,3 +421,21 @@ def test_premarket_shadow_selection_is_point_in_time_shadow_only_and_judged_agai
     base = Path(I.__file__).parent
     for f in I.TRADING_SOURCES:                                                     # shadow only: trading never imports it
         assert not re.search(r"premarket", (base / f).read_text()), f
+
+
+def test_rca_reports_data_quality_from_the_account_store(tmp_path):
+    """A day with many late candles / catch-up minutes is flagged as a data-quality day in its RCA."""
+    from nseql.screening import rca_doc
+    from tests.screening.test_integrity import _account
+    exp = tmp_path / "exp"
+    acc = _account(exp / "screening" / "live_q_v14", 21, {"rules_version": "1.4"})
+    import sqlite3
+    con = sqlite3.connect(acc / "screening.sqlite")
+    con.execute("UPDATE cycles SET mode='catch-up' WHERE minute LIKE '2026-11-17T10:%'")
+    con.execute("UPDATE events SET late=1 WHERE ts LIKE '2026-11-17T11:%'")
+    con.commit(); con.close()
+    dq = rca_doc.data_quality(acc, "2026-11-17")
+    assert dq["catch_up"] >= 50 and dq["late_bars"] >= 100 and dq["minutes"] > 300
+    sec = rca_doc.data_section(dq)
+    assert "catch-up" in sec and "data-quality day" in sec
+    assert "data-quality day" not in rca_doc.data_section(rca_doc.data_quality(acc, "2026-11-16"))

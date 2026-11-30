@@ -233,9 +233,15 @@ def test_d4_outage_minutes_are_catch_up_and_trading_resumes_after(tmp_path):
     db = sch.store.db
     cu = db.execute("SELECT MIN(minute), MAX(minute), COUNT(*) FROM cycles WHERE mode='catch-up'").fetchone()
     assert cu[2] == 29 and cu[0] == s[60][0].strftime("%Y-%m-%dT%H:%M:%S")      # the last of the batch was fresh
-    new = db.execute("SELECT COUNT(*) FROM paper_orders WHERE decided_at >= ? AND decided_at < ?",
+    new = db.execute("SELECT COUNT(*) FROM paper_orders WHERE side='BUY' AND decided_at >= ? AND decided_at < ?",
                      (cu[0], cu[1] + "Z")).fetchone()[0]
-    assert new == 0
+    assert new == 0                                                             # catch-up never opens anything
+    # exits decided in catch-up are allowed (a stop must not wait for the feed) but fill only after the real decision time
+    batch_decided = (s[89][0] + pd.Timedelta(seconds=6)).strftime("%Y-%m-%dT%H:%M:%S")
+    early = db.execute("SELECT COUNT(*) FROM paper_fills f JOIN paper_orders o ON o.order_key = f.order_key "
+                       "WHERE o.side='SELL' AND o.decided_at >= ? AND o.decided_at < ? AND f.ts <= ?",
+                       (cu[0], cu[1] + "Z", batch_decided)).fetchone()[0]
+    assert early == 0
 
 
 def test_d4_restart_reproduces_the_uninterrupted_ledger(tmp_path):
@@ -282,3 +288,27 @@ def test_d4_partly_stale_watchlist_trades_only_fresh_symbols(tmp_path):
     assert traded == 0
     cov = db.execute("SELECT MAX(symbols_with_data) FROM cycles WHERE minute >= ? AND status='processed'", (s[60][0].strftime("%Y-%m-%dT%H:%M:%S"),)).fetchone()[0]
     assert cov == len(syms) - 1
+
+
+def test_d4_catch_up_still_lets_a_position_exit_but_only_at_a_price_after_the_decision(tmp_path):
+    """2026-11-27 (real): 163 of ~370 minutes were catch-up because candles arrived late, and catch-up refused EXITS too, so
+    a rule exit firing in such a minute was lost (a crossover-type exit fires once). Now: during catch-up no new buys,
+    but an exit is accepted and fills only on a bar that OPENS after the real decision time (never a stale price)."""
+    sch = sched(tmp_path, [("AAA", True)], {"09:20": {0: "BUY"}, "09:30": {0: "EXIT"}}, portfolio=rules(100_000, per_trade_pct=0.1))
+    bars = flat(100.0, 30)
+    run(sch, {k: v for k, v in bars.items() if k <= "09:29"})                       # normal latency: the buy fills at 09:22
+    assert [f[2][11:16] for f in fills(sch, "BUY")] == ["09:22"]
+    # the feed stalls: 09:30..09:45 arrive together at 09:46:10 and are processed then (catch-up)
+    late = {k: v for k, v in bars.items() if "09:30" <= k <= "09:45"}
+    for k, v in late.items():
+        sch.ingest(v)
+    sch.run_cycle(T("09:46") + pd.Timedelta(seconds=10))
+    assert fills(sch, "SELL") == []                                                  # no fill at a stale backlog price
+    o = sch.store.db.execute("SELECT status, decided_at FROM paper_orders WHERE side='SELL'").fetchall()
+    assert o and o[0][0] in ("pending", "working", "submitted")                     # the exit was ACCEPTED, not refused
+    # live bars resume; the exit fills on the first bar opening after the 09:46:10 decision (stamped 09:48)
+    run(sch, {k: v for k, v in flat(100.0, 4, start="09:46").items()})
+    s = fills(sch, "SELL")
+    assert len(s) == 1 and s[0][2][11:16] == "09:48" and sch.engine.pos[0] == 0
+    # and catch-up never opened anything new
+    assert len(fills(sch, "BUY")) == 1

@@ -796,9 +796,12 @@ def create_app() -> FastAPI:
     _angel: dict = {}
 
     def _angel_api():
+        """The live poller's client. It fails fast (2026-11-27: Angel One answered HTTP 403 'exceeding access rate'; the
+        default 4 retries with 1-8 s waits made one polling round take 56 s and 163 minutes became catch-up). A refused
+        stock is fetched again next minute instead; requests are spaced a little wider than the documented limit."""
         from nseql.data.adapters.angelone import AngelHistorical
         if "api" not in _angel:
-            _angel["api"] = AngelHistorical(session_dir=st.exp_dir)
+            _angel["api"] = AngelHistorical(session_dir=st.exp_dir, min_interval_s=0.45, max_retries=1, max_backoff_s=2.0)
         return _angel["api"]
 
     def _calendar():
@@ -1336,7 +1339,10 @@ def create_app() -> FastAPI:
 
                 from nseql.data.adapters.angel_import import import_angel
                 screening["live"]["history"] = "downloading 2 years of daily candles"
-                ds, _ = import_angel(api, [s for s in syms if s != "NIFTY50"], _date.today().replace(year=_date.today().year - 2), _date.today(),
+                from nseql.data.adapters.angelone import AngelHistorical as _AH
+                from nseql.screening.history_validation import IMPORT_PACING
+                bulk = _AH(session_dir=st.exp_dir, **IMPORT_PACING)          # a one-off bulk download may be patient
+                ds, _ = import_angel(bulk, [s for s in syms if s != "NIFTY50"], _date.today().replace(year=_date.today().year - 2), _date.today(),
                                      st.data_dir, hist, licence="Angel One SmartAPI, personal research", cache_dir=st.exp_dir,
                                      progress=lambda *_: None)
                 screening["live"]["history"] = f"dataset {ds.id}: {len(ds.instruments)} instruments"

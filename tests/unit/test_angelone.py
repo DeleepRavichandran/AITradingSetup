@@ -362,3 +362,20 @@ def test_bulk_import_is_patient_names_the_refusal_and_continues_past_one_symbol(
     ds, missing = AI.import_angel(api, ["AAA", "BBB"], date(2026, 11, 16), date(2026, 11, 20), tmp_path / "data", "t", licence="test",
                                   include_nifty=False, progress=msgs.append)
     assert missing == ["AAA"] and ds.symbols("1d") == ["BBB"] and any("AAA: not imported" in m and "HTTP 500" in m for m in msgs)
+
+
+def test_live_poller_stops_at_the_minute_budget_instead_of_making_every_decision_late():
+    """2026-11-27: rate-limit refusals and in-minute retries made a 20-stock polling round take 56 s (budget 50 s) and
+    163 minutes became catch-up. A round now stops at the budget; the rest are fetched next minute."""
+    import pandas as pd
+    from nseql.screening.feeds import BrokerMinutePoller
+    t = {"now": 0.0}
+    class SlowApi:
+        def candles(self, token, interval, start, end):
+            t["now"] += 20.0                                           # every request takes 20 s (refusals and retries)
+            return pd.DataFrame(columns=["ts", "open", "high", "low", "close", "volume"])
+    tokens = [{"symbol": f"S{i}", "token": str(i)} for i in range(6)]
+    p = BrokerMinutePoller(tokens, lambda: SlowApi(), clock=lambda: t["now"])
+    p.fetch(pd.Timestamp("2026-11-27 10:00"))
+    assert p.last_cycle["requests"] == 3 and p.last_cycle["skipped_over_budget"] == ["S3", "S4", "S5"]
+    assert p.last_cycle["seconds"] <= p.budget_s + 20.0                # never a whole extra round of late requests

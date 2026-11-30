@@ -67,6 +67,7 @@ class ScreeningEngine:
         self.stop_px = np.zeros(n)
         self.pend = np.zeros(n, dtype=np.int8)               # +1 buy pending, -1 exit pending
         self.pend_key = np.zeros(n, dtype=np.int64)          # minute (epoch minutes) the pending order was decided
+        self.pend_nb = np.zeros(n, dtype=np.int64)           # an exit decided during catch-up fills no earlier than this minute
         self.evals = np.zeros(n, dtype=np.int64)
         self.last_eval = np.full(n, -1, dtype=np.int64)
         self.last_minute = -1                                # epoch minutes of the last processed minute
@@ -89,7 +90,7 @@ class ScreeningEngine:
 
     # ------------------------------------------------------------------ one minute
     def step(self, ts: pd.Timestamp, symbols: list[str], o, h, lo, c, v, *, allow_orders: bool = True,
-             block_reason: str = "kill switch engaged", reduce_only: bool = False) -> MinuteResult:
+             block_reason: str = "kill switch engaged", reduce_only: bool = False, exit_not_before: int | None = None) -> MinuteResult:
         ts = pd.Timestamp(ts)
         em = self.epoch_min(ts)
         if em <= self.last_minute:
@@ -163,14 +164,24 @@ class ScreeningEngine:
         names = ("rule", "stop", "square-off", "no new intraday entries")
         for i in act:
             res.signals.append((i, DECISIONS[dec[i]], float(fe.last_close[r.sym[i]]), names[reason[i]]))
-        res.orders = self.x.submit(act, {i: DECISIONS[dec[i]] for i in act}, em, allow_orders, block_reason, reduce_only)
+        # catch-up minute (exit_not_before set): new buys are refused, exits are accepted (they only reduce exposure) but
+        # fill only on a bar that opens after the real decision time, never at a stale backlog price
+        res.orders = self.submit_orders(act, {i: DECISIONS[dec[i]] for i in act}, em, allow_orders, block_reason, reduce_only, exit_not_before)
         self.last_minute = em
         return res
+
+    def submit_orders(self, act, decisions, em, allow_orders, block_reason, reduce_only, exit_not_before=None) -> list[dict]:
+        """Submit, and stamp catch-up exits with the earliest minute they may fill (shared by every engine)."""
+        orders = self.x.submit(act, decisions, em, allow_orders, block_reason, reduce_only or exit_not_before is not None)
+        for o_ in orders:
+            if o_.get("status") == "pending" and o_.get("decided") == em:
+                self.pend_nb[o_["config"]] = exit_not_before if (exit_not_before is not None and o_["side"] == "SELL") else 0
+        return orders
 
     # ------------------------------------------------------------------ checkpoint
     def state(self) -> dict:
         st = {f"fe_{k}": v for k, v in self.fe.state().items()}
-        for k in ("pos", "qty", "entry_px", "entry_ch", "stop_px", "pend", "pend_key", "evals", "last_eval"):
+        for k in ("pos", "qty", "entry_px", "entry_ch", "stop_px", "pend", "pend_key", "pend_nb", "evals", "last_eval"):
             st[k] = getattr(self, k)
         st["last_minute"] = np.array([self.last_minute])
         st["ids"] = self.reg.ids
@@ -183,6 +194,7 @@ class ScreeningEngine:
         self.fe.load({k[3:]: v for k, v in st.items() if k.startswith("fe_")})
         for k in ("pos", "qty", "entry_px", "entry_ch", "stop_px", "pend", "pend_key", "evals", "last_eval"):
             setattr(self, k, np.array(st[k]))
+        self.pend_nb = np.array(st["pend_nb"]) if "pend_nb" in st else np.zeros_like(self.pend_key)   # older checkpoints
         self.last_minute = int(np.asarray(st["last_minute"])[0])
         if "x_scalars" in st:
             self.x.load(st)
