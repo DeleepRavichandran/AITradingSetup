@@ -352,3 +352,31 @@ def test_dataset_overwrite_archives_the_version_completed_research_cites(tmp_pat
     (tmp_path / ".staging-m").mkdir()                                                          # a crashed import's leftover
     c = make(102.0)
     assert float(c.bars("AAA", "1m").close.iloc[0]) == 102.0 and not (tmp_path / ".staging-m").exists()
+
+
+def test_rca_documents_from_reviews(tmp_path):
+    """Operator: always prepare an RCA document. Daily RCA from a review; weekly RCA sorted by day, missing sessions
+    shown as missing, older reviews fall back to the ledger-reconciled loss study (never shown as zero trades)."""
+    import json
+    from nseql.screening import rca
+    base = tmp_path / "daily_review"
+    new = {"account": "acc", "day": "2026-11-27", "trade_report": {"round_trips": 2, "won": 1, "lost": 1, "net_inr": -50.0, "charges_inr": 20.0,
+           "gross_inr": -30.0, "trades": [{"bought": "09:50", "sold": "10:10", "symbol": "TCS", "strategy": "orb 1m", "held_min": 20,
+           "net_inr": -60.0, "outcome": "lost", "why": "stop hit"}], "next_time": [{"meaning": "Bought under resistance.", "trades": 1,
+           "lost_inr": 60.0, "next_time": "Skip buys near resistance.", "decided_by": "experiment"}]},
+           "steps": {"trade_report": {"state": "done"}}, "integrity": {"verdict_plain": "Abstain."}}
+    old = {"account": "acc_old", "day": "2026-11-23", "loss_study": {"trades": 5, "net_inr": -100.0, "win_rate": 0.2,
+           "reconciliation": {"ledger_round_trips": 5, "ledger_net_inr": -100.0}}, "steps": {}}
+    for r in (new, old):
+        (base / r["account"] / r["day"]).mkdir(parents=True)
+        (base / r["account"] / r["day"] / "review.json").write_text(json.dumps(r))
+    d = rca.daily(new)
+    assert "−₹50" in d and "Bought under resistance." in d and "Skip buys near resistance." in d and "No rule was changed" in d
+    md, label = rca.weekly(tmp_path, "2026-11-27")
+    assert label == "2026-W48"
+    rows = [l for l in md.splitlines() if l.startswith("| 2026-")]
+    assert [r.split(" | ")[0] for r in rows] == ["| 2026-11-23", "| 2026-11-24", "| 2026-11-25", "| 2026-11-26", "| 2026-11-27"]
+    assert "5 ¹" in rows[0] and "no review recorded" in rows[1]              # old review: loss-study counts, not zero
+    assert "**−₹150**" in md                                                 # week net reconciles across both sources
+    paths = rca.write(tmp_path, new, base / "acc" / "2026-11-27")
+    assert (base / "acc" / "2026-11-27" / "RCA.md").exists() and paths["weekly"].endswith("2026-W48.md")

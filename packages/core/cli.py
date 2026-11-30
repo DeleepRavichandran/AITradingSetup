@@ -21,6 +21,8 @@ def main(argv: list[str] | None = None) -> int:
     r = sub.add_parser("research", help="run the autonomous research loop")
     r.add_argument("--iterations", type=int, default=3); r.add_argument("--max-backtests", type=int, default=300)
     r.add_argument("--dataset", default="synthetic_v1"); r.add_argument("--seed", type=int, default=0)
+    rc = sub.add_parser("rca", help="write the RCA documents (daily RCA.md and the week's RCA) from stored reviews")
+    rc.add_argument("--day", required=True, help="any day of the week, YYYY-MM-DD")
     rd = sub.add_parser("research-desk", help="Head of Desk: discover published methodologies, verify and research them (outside market hours)")
     rd.add_argument("--max-tasks", type=int, default=10); rd.add_argument("--dataset", default="synthetic_v1")
     rd.add_argument("--retry-failed", action="store_true")
@@ -144,6 +146,21 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"  {t['entry_ts'][:10]} -> {t['exit_ts'][:10]}  {t['symbol']:<22} qty {t['qty']:>6}  {t['entry_price']:>10.2f} -> {t['exit_price']:>10.2f}"
                       f"  net {t['net']:>12,.2f}  ({t['exit_reason']})")
         print(f"artefacts: {path}")
+    elif a.cmd == "rca":
+        import json as _j
+        from nseql.screening import rca
+        mon, fri, label = rca.week_of(a.day)
+        n = 0
+        for f in sorted((s.experiments_dir / "daily_review").glob("*/*/review.json")):
+            if mon.isoformat() <= f.parent.name <= fri.isoformat():
+                rev = _j.loads(f.read_text())
+                paths = rca.write(s.experiments_dir, rev, f.parent)
+                print("daily RCA:", paths["daily"]); n += 1
+        md, label = rca.weekly(s.experiments_dir, a.day)
+        w = s.experiments_dir / "daily_review" / "_weekly" / f"{label}.md"
+        w.parent.mkdir(parents=True, exist_ok=True); w.write_text(md, encoding="utf-8")
+        print(f"{n} daily RCA(s); weekly RCA: {w}")
+        return 0
     elif a.cmd == "research-desk":
         import json as _j
         from nseql.research.desk import HeadOfDesk
