@@ -1825,7 +1825,8 @@ def create_app() -> FastAPI:
         first_today = db.execute("SELECT equity_inr FROM cycles WHERE minute >= ? AND minute < ? AND equity_inr IS NOT NULL ORDER BY minute LIMIT 1", (day, _next_day(day))).fetchone()
         fills = [dict(r) for r in db.execute("SELECT o.symbol, o.side, o.qty, o.price, o.fill_ts, o.charges_paise, o.realized_paise, o.config_id, o.horizon "
                                              "FROM paper_orders o WHERE o.status IN ('filled','partial') ORDER BY o.fill_ts DESC LIMIT 25")]
-        today_n = db.execute("SELECT COUNT(*), COALESCE(SUM(CASE WHEN side='SELL' THEN realized_paise END),0), COALESCE(SUM(charges_paise),0) "
+        today_n = db.execute("SELECT COUNT(*), COALESCE(SUM(CASE WHEN side='SELL' THEN realized_paise END),0), COALESCE(SUM(charges_paise),0), "
+                             "COALESCE(SUM(side='BUY'),0), COALESCE(SUM(side='SELL'),0) "
                              "FROM paper_orders WHERE status IN ('filled','partial') AND fill_ts >= ? AND fill_ts < ?", (day, _next_day(day))).fetchone()
         last = db.execute("SELECT minute, evaluated, latency_ms FROM cycles WHERE status='processed' ORDER BY minute DESC LIMIT 1").fetchone()
         curve_day = db.execute("SELECT substr(MAX(minute),1,10) FROM cycles WHERE equity_inr IS NOT NULL").fetchone()[0]
@@ -1905,7 +1906,7 @@ def create_app() -> FastAPI:
             "account": {"starting_capital": fig["starting_capital"], "value_now": fig["equity_now"], "cash_free": fig["cash_free"],
                         "invested": fig["invested"], "since_start": fig["pnl_since_start"], "return_since_start": fig["return_since_start"],
                         "exposure": fig["exposure"], "day_open_equity": fig["day_open_equity"],
-                        "today": fig["pnl_today"], "today_trades": today_n[0], "today_realised": today_n[1] / 100,
+                        "today": fig["pnl_today"], "today_trades": today_n[0], "today_buys": today_n[3], "today_sells": today_n[4], "today_realised": today_n[1] / 100,
                         "today_charges": today_n[2] / 100, "halted_today": snap["halted_today"], "windows": fig["windows"]},
             "session": session,
             "holdings": holdings_rows,

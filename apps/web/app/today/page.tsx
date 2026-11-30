@@ -57,7 +57,7 @@ export default function Today() {
           <H id="money-h" icon="wallet" color="var(--s3)">Your money</H>
           <div className="metrics">
             <div className="metric"><div className="k">Account value now</div><div className="v">{inr(a.value_now)}</div><div className="h">started with {inr(a.starting_capital)}</div></div>
-            <div className="metric" title={a.windows?.pnl_today}><div className="k">P&amp;L today</div><div className={`v ${tone(a.today)}`} data-testid="today-pnl">{signed(a.today)}</div><div className="h">{a.today_trades} trade{a.today_trades === 1 ? "" : "s"} · charges {inr(a.today_charges)}</div></div>
+            <div className="metric" title={a.windows?.pnl_today}><div className="k">P&amp;L today</div><div className={`v ${tone(a.today)}`} data-testid="today-pnl">{signed(a.today)}</div><div className="h">{a.today_buys != null ? `${a.today_buys} buy${a.today_buys === 1 ? "" : "s"} · ${a.today_sells} sell${a.today_sells === 1 ? "" : "s"}` : `${a.today_trades} fill${a.today_trades === 1 ? "" : "s"}`} · charges {inr(a.today_charges)}</div></div>
             <div className="metric" title={a.windows?.pnl_since_start}><div className="k">Since the start</div><div className={`v ${tone(a.since_start)}`} data-testid="since-pnl">{signed(a.since_start)}</div><div className="h">from {inr(a.starting_capital)}</div></div>
             <div className="metric"><div className="k">Free cash</div><div className="v">{inr(a.cash_free)}</div><div className="h">{inr(a.invested)} in stocks</div></div>
           </div>

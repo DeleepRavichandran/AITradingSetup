@@ -260,6 +260,7 @@ describe("Accessibility and layout", () => {
     const { page, ctx, errors } = await open("/today");
     await page.getByTestId("bot-light").getByText("Bot is working").waitFor();
     await page.getByText("−₹180").first().waitFor();
+    await page.getByText("2 buys · 1 sell · charges ₹30").waitFor();
     await page.getByRole("heading", { name: "What you own now (1)" }).waitFor();
     await page.getByText("2 shares · bought at ₹812.50 · now ₹815.10").waitFor();
     await page.getByText("loss ₹41").waitFor();

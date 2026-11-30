@@ -71,7 +71,7 @@ export function fixtures(state) {
     "/funds/schemes": () => ({ total: 0, rows: [], categories: [] }),
     "/today": () => ({ market: { open: true, state: "open" }, data_source: { kind: "live_unverified", label: "Live 1-minute candles (adapter not verified)", live: true },
       kill_switch: state.kill, live_trading: false, started: true, bot: { state: state.kill ? "stopped" : "ok", message: "Working: checked 6,120 strategies at 10:14." },
-      account: { starting_capital: 100000, value_now: 99820, cash_free: 95000, invested: 4800, since_start: -180, today: -180, today_trades: 3, today_realised: -40, today_charges: 30, halted_today: false,
+      account: { starting_capital: 100000, value_now: 99820, cash_free: 95000, invested: 4800, since_start: -180, today: -180, today_trades: 3, today_buys: 2, today_sells: 1, today_realised: -40, today_charges: 30, halted_today: false,
         exposure: 0.0481, return_since_start: -0.0018, day_open_equity: 100000, windows: { pnl_today: "2026-11-23 (IST session)", pnl_since_start: "since the account series began" } },
       session: { day: "2026-11-23", warm_up: 1520, eligible: 44, accepted: 3, deferred: 6, rejected: 35, rejected_by_category: { "churn limits": 20, "size or liquidity": 15 },
         top_reasons: [], orders: 3, fills: 5, buy_fills: 3, sell_fills: 2, last_processed_minute: "2026-11-23T10:14:00" },

@@ -60,3 +60,11 @@ def test_session_decisions_separate_warm_up_from_eligible_signals(tmp_path):
     assert d["warm_up"] == 2 and d["eligible"] == 4 and d["accepted"] == 1 and d["deferred"] == 1 and d["rejected"] == 2
     assert d["rejected_by_category"] == {"size or liquidity": 1, "daily loss limit": 1}
     assert all(r["category"] != "warm-up history" for r in d["top_reasons"])
+
+
+def test_today_counts_buys_and_sells_separately_so_fills_are_not_read_as_extra_buys():
+    import inspect
+    from nseql.api import main
+    src = inspect.getsource(main)
+    assert "SUM(side='BUY')" in src and "SUM(side='SELL')" in src
+    assert '"today_buys": today_n[3], "today_sells": today_n[4]' in src
