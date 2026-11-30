@@ -148,7 +148,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"artefacts: {path}")
     elif a.cmd == "rca":
         import json as _j
-        from nseql.screening import rca
+        from nseql.screening import rca_doc as rca
         mon, fri, label = rca.week_of(a.day)
         n = 0
         for f in sorted((s.experiments_dir / "daily_review").glob("*/*/review.json")):

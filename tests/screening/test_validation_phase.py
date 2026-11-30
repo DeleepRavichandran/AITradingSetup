@@ -358,7 +358,7 @@ def test_rca_documents_from_reviews(tmp_path):
     """Operator: always prepare an RCA document. Daily RCA from a review; weekly RCA sorted by day, missing sessions
     shown as missing, older reviews fall back to the ledger-reconciled loss study (never shown as zero trades)."""
     import json
-    from nseql.screening import rca
+    from nseql.screening import rca_doc as rca
     base = tmp_path / "daily_review"
     new = {"account": "acc", "day": "2026-11-27", "trade_report": {"round_trips": 2, "won": 1, "lost": 1, "net_inr": -50.0, "charges_inr": 20.0,
            "gross_inr": -30.0, "trades": [{"bought": "09:50", "sold": "10:10", "symbol": "TCS", "strategy": "orb 1m", "held_min": 20,

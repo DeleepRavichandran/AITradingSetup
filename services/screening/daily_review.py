@@ -246,8 +246,8 @@ def run(account: Path, day: str, exp_dir: Path, steps: tuple[str, ...] = STEPS, 
     rev = build(account.name, day, results, st)
     _write(out / "review.json", rev)
     try:                                   # operator: "always prepare RCA document" (daily RCA.md + this week's RCA)
-        from nseql.screening import rca
-        rca.write(exp_dir, rev, out)
+        from nseql.screening import rca_doc
+        rca_doc.write(exp_dir, rev, out)
     except Exception as e:                 # noqa: BLE001 - an RCA failure must never lose the review itself
         (out / "RCA.md").write_text(f"# RCA: {day}\n\nThe RCA document could not be generated: {type(e).__name__}: {e}\n", encoding="utf-8")
     st["state"] = "done" if all(v["state"] == "done" for v in st["steps"].values()) else "partial"

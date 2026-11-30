@@ -1,227 +1,128 @@
-"""Root-cause analysis documents (operator request 2026-11-30: "always prepare RCA document").
+"""Root-cause analysis (RCA) for EVERY completed paper trade, winners and losers alike.
 
-Every finished daily review writes RCA.md next to its review.json, and regenerates the RCA of its trading week
-(experiments/daily_review/_weekly/<ISO year>-W<week>.md). Built only from the stored review: no number is
-estimated, a missing review is shown as missing, and one day is one sample (lessons are hypotheses to test, never
-rule changes).
+Standing rule (operator, 2026-11-23): every trade is documented with its cause. For each round trip
+(buy -> sell) this module records the facts and a primary cause plus contributing causes in plain words.
+
+Facts: exit reason (rule / stop / square-off), holding time, best and worst move while held (from the
+stored 1-minute highs and lows), profit before and after charges, the market context at the buy (from the
+trade journal when present).
+
+HINDSIGHT: "recovered after the sale" looks at prices in the 15 minutes AFTER the exit. RCA is documentation
+after the fact; nothing here is ever fed back into trading decisions.
+
+Thresholds are explicit and provisional (listed below); they label trades, they do not prove causes.
 """
 from __future__ import annotations
 
 import json
-from datetime import date, timedelta
-from pathlib import Path
+import sqlite3
 
-INR = lambda x: "—" if x is None else (f"−₹{abs(x):,.0f}" if x < 0 else f"₹{x:,.0f}")
-PCT = lambda x: "—" if x is None else f"{x:+.2%}"
+import pandas as pd
 
+from nseql.screening.trade_report import round_trips
 
-def _counts(rev: dict) -> dict:
-    """Trades / won / net / charges for one review. Older reviews have no trade report: fall back to the loss study,
-    which is reconciled against the ledger (charges are then not recorded separately)."""
-    tr = rev.get("trade_report") or {}
-    if tr:
-        return {"trades": tr.get("round_trips", 0) or 0, "won": tr.get("won", 0) or 0, "net": tr.get("net_inr"),
-                "charges": tr.get("charges_inr"), "gross": tr.get("gross_inr"), "source": "trade report"}
-    ls = rev.get("loss_study") or {}
-    rec = ls.get("reconciliation") or {}
-    n = rec.get("ledger_round_trips", ls.get("trades")) or 0
-    wr = ls.get("win_rate")
-    return {"trades": n, "won": round(n * wr) if wr is not None else None,
-            "net": rec.get("ledger_net_inr", ls.get("net_inr")), "charges": None, "gross": None,
-            "source": "loss study (ledger-reconciled; this review predates the trade report)"} if ls else \
-           {"trades": None, "won": None, "net": None, "charges": None, "gross": None, "source": "not recorded"}
+RECOVERY_MIN = 15          # minutes after a stop-out to check whether price came back above the buy price
+GAVE_BACK = 0.005          # was up at least 0.5% while held, then closed at a loss
+WEAK_BREADTH = 0.4         # fewer than 40% of watchlist stocks up since the open
+
+SCHEMA = """CREATE TABLE IF NOT EXISTS trade_rca (config_id TEXT, exit_ts TEXT, day TEXT, symbol TEXT, family TEXT, timeframe TEXT,
+  stop_pct REAL, entry_ts TEXT, entry_px REAL, exit_px REAL, qty INTEGER, hold_min REAL, exit_reason TEXT, net_inr REAL, gross_inr REAL,
+  charges_inr REAL, best_move REAL, worst_move REAL, recovered_after_exit INTEGER, regime TEXT, trend REAL, breadth REAL, news_60m INTEGER,
+  outcome TEXT, primary_cause TEXT, causes TEXT, summary TEXT, PRIMARY KEY (config_id, exit_ts));
+CREATE INDEX IF NOT EXISTS ix_rca_day ON trade_rca(day);"""
 
 
-def daily(rev: dict) -> str:
-    tr = rev.get("trade_report") or {}
-    trades = tr.get("trades") or []
-    L = [f"# RCA: {rev.get('day')} ({rev.get('account')})", "",
-         f"_Generated {rev.get('generated_at', '')} from the evening review; paper trading only, real orders off._", ""]
-    # 1. summary
-    L += ["## 1. Result", ""]
-    if tr:
-        L += [f"- **{tr.get('round_trips', 0)} trades: {tr.get('won', 0)} won, {tr.get('lost', 0)} lost**",
-              f"- Net **{INR(tr.get('net_inr'))}** after {INR(tr.get('charges_inr'))} charges ({INR(tr.get('gross_inr'))} before charges)"]
-        g, c = tr.get("gross_inr"), tr.get("charges_inr") or 0
-        if g is not None and tr.get("net_inr") is not None and tr["net_inr"] < 0:
-            L.append("- Main driver: " + ("**charges** (trading was roughly flat before costs)" if g >= -0.5 * c
-                                         else "**the trades themselves** (they lost before charges)"))
+def _bars(db, sym: str, lo: str, hi: str) -> pd.DataFrame:
+    return pd.read_sql_query("SELECT ts, high, low, close FROM events WHERE symbol = ? AND ts >= ? AND ts <= ? AND late = 0 ORDER BY ts",
+                             db, params=(sym, lo, hi))
+
+
+def _iso(t) -> str:
+    return pd.Timestamp(t).strftime("%Y-%m-%dT%H:%M:%S")
+
+
+def classify(t: dict) -> tuple[str, str, list[str], str]:
+    """-> (outcome, primary cause, contributing causes, one-line summary). Pure function of the facts."""
+    net, gross, ch = t["net_inr"], t["gross_inr"], t["charges_inr"]
+    ex, hold = t["exit_reason"], t["hold_min"]
+    best, worst = t.get("best_move"), t.get("worst_move")
+    stop = t["stop_pct"]
+    held = f"held {hold:.0f} min" if hold is not None else "holding time unknown"
+    contrib = []
+    if t.get("trend") is not None and t["trend"] < 0:
+        contrib.append("bought below the 5-minute 50-bar average (stock in a short-term downtrend)")
+    if t.get("breadth") is not None and t["breadth"] < WEAK_BREADTH:
+        contrib.append(f"bought while most watchlist stocks were down on the day (breadth {t['breadth']:.0%})")
+    if t.get("regime") == "volatile" and stop <= 0.005:
+        contrib.append(f"tight {stop:.1%} stop in a volatile market")
+    if t.get("news_60m"):
+        contrib.append(f"{t['news_60m']} headline(s) about the stock in the hour before the buy")
+    if hold is not None and hold < 5:
+        contrib.append("very short trade (under 5 min): costs are large relative to the move")
+    if net > 0:
+        cause = {"rule": "the strategy's sell signal came after a gain", "stop": "sold at the stop but still above costs",
+                 "square-off": "held to the 15:15 square-off with a gain"}.get(ex, "closed with a gain")
+        return "won", cause, contrib, f"Won {net:,.2f} INR after {ch:,.2f} charges; {cause}; {held}" + (f"; best move {best:+.2%}" if best is not None else "")
+    if gross > 0:
+        cause = "charges were larger than the gain"
+    elif ex == "stop" and t.get("recovered_after_exit"):
+        cause = f"stopped out by noise: hit the {stop:.1%} stop, then price recovered above the buy price within {RECOVERY_MIN} min (hindsight)"
+    elif ex == "stop":
+        cause = f"stop did its job: price kept falling after the {stop:.1%} stop"
+    elif best is not None and best >= GAVE_BACK:
+        cause = f"gave back a gain: was up {best:+.2%} while held, then closed lower"
+    elif best is not None and best * t["entry_px"] * t["qty"] < ch:
+        cause = "never moved up enough to cover the charges"
+    elif ex == "square-off":
+        cause = "intraday time ran out: squared off at 15:15 below the buy price"
     else:
-        c = _counts(rev)
-        L.append(f"- {c['trades']} trades, {c['won'] if c['won'] is not None else '—'} won; net **{INR(c['net'])}** "
-                 f"(source: {c['source']}; charges not recorded separately)")
-    L.append("")
-    # 2. trades
-    if trades:
-        L += ["## 2. What happened", "", "| Bought | Sold | Stock | Strategy | Held | Net | Outcome | Why |", "|---|---|---|---|---|---|---|---|"]
-        for t in trades:
-            L.append(f"| {t.get('bought', '')} | {t.get('sold', '')} | {t.get('symbol', '')} | {t.get('strategy', '')} | "
-                     f"{t.get('held_min', '')} min | {INR(t.get('net_inr'))} | {t.get('outcome', '')} | {t.get('why', '')} |")
-        L.append("")
-    # 3. root causes
-    L += ["## 3. Root causes (patterns in the losing trades)", ""]
-    nt = tr.get("next_time") if isinstance(tr.get("next_time"), list) else []
-    if nt:
-        for p in nt:
-            L.append(f"- **{p.get('meaning')}** {p.get('trades')} trade(s), {INR(-abs(p.get('lost_inr') or 0))}.")
-    else:
-        L.append("- No recurring pattern stood out in the losing trades.")
-    ls = rev.get("loss_study") or {}
-    found = [f"{f['label']}: {b['bucket']}" for f in ls.get("factors", []) for b in f.get("buckets", []) if b.get("finding")]
-    L += ["- Statistically separated losers from winners: " + ("; ".join(found) if found else
-          "no single factor did on this day (one day is a small sample)"), ""]
-    # 4. what protected the account
-    gates = (rev.get("opportunities") or {}).get("gate_review") or []
-    if gates:
-        L += ["## 4. What the safety layers did", ""]
-        for g in gates:
-            if g.get("decision") == "accepted":
-                continue
-            v = g.get("avg_30min_net")
-            verdict = "it **protected** the account" if v is not None and v < 0 else "it may have **cost** opportunities (hindsight)"
-            L.append(f"- '{g['reason']}' refused {g['setups']:,} setups; 30 minutes later they averaged {PCT(v)} after costs: {verdict}.")
-        L.append("")
-    # 5. strategy quality
-    db = rev.get("day_backtest") or {}
-    if db:
-        fam = sorted([x for x in (db.get("by_family") or []) if isinstance(x, dict) and x.get("net_per_trade") is not None],
-                     key=lambda x: x["net_per_trade"])
-        sp = db.get("share_positive")
-        L += ["## 5. Strategy quality (each strategy run on its own; not account trades)", "",
-              f"- {db.get('traded', '—')} of {db.get('strategies', '—')} strategies traded; "
-              + (f"{sp:.0%} of them made money (about half would by luck alone)." if isinstance(sp, (int, float)) else "share positive not recorded.")]
-        if fam:
-            L.append(f"- Weakest type: {fam[0]['group']} ({INR(fam[0]['net_per_trade'])} per trade); "
-                     f"strongest: {fam[-1]['group']} ({INR(fam[-1]['net_per_trade'])} per trade).")
-        L.append("")
-    # 6. context
-    L += ["## 6. Context", ""]
-    if (rev.get("benchmarks") or {}).get("plain"):
-        L.append(f"- Benchmarks: {rev['benchmarks']['plain']}")
-    fa = rev.get("fundamental_agent") or {}
-    if (fa.get("market") or {}).get("plain"):
-        L.append(f"- Market (observation only): {fa['market']['plain']}")
-    mc = (rev.get("monte_carlo") or {}).get("plain")
-    if mc:
-        L.append(f"- Trade-order luck: {mc}")
-    L.append("")
-    # 7. operations
-    steps = rev.get("steps") or {}
-    bad = {k: v for k, v in steps.items() if v.get("state") != "done"}
-    L += ["## 7. Operations", ""]
-    L += [f"- Review step **{k}** {v.get('state')}: {str(v.get('error', ''))[:200]}" for k, v in bad.items()] or ["- Every review step completed."]
-    L.append("")
-    # 8. evidence
-    ig = rev.get("integrity") or {}
-    L += ["## 8. Evidence verdict", "", f"- {ig.get('verdict_plain') or 'not available'}"]
-    for w in (ig.get("weaknesses") or [])[:4]:
-        L.append(f"- Known weakness: {w}")
-    L.append("")
-    # 9. actions
-    L += ["## 9. Actions", ""]
-    if nt:
-        for p in nt:
-            L.append(f"- Hypothesis to test: *{p.get('next_time')}* (decided by: {p.get('decided_by', 'an experiment on unseen days')})")
-    L += [f"- {tr.get('rule') or 'A next-time change goes live only after it beats the current rules on days it was not designed on.'}",
-          "- No rule was changed by this review.", ""]
-    return "\n".join(L)
+        cause = "the strategy's sell signal came after a fall"
+    return "lost", cause, contrib, f"Lost {abs(net):,.2f} INR ({gross:+,.2f} before {ch:,.2f} charges); {cause}; {held}" + (
+        f"; best {best:+.2%}, worst {worst:+.2%}" if best is not None else "")
 
 
-def week_of(day: str) -> tuple[date, date, str]:
-    d = date.fromisoformat(day)
-    mon = d - timedelta(days=d.weekday())
-    y, w, _ = d.isocalendar()
-    return mon, mon + timedelta(days=4), f"{y}-W{w:02d}"
+def analyse(db: sqlite3.Connection, day: str, write: bool = True) -> list[dict]:
+    """RCA for every round trip closed on `day`. Writes the trade_rca table when `write`."""
+    rt = round_trips(db, day)
+    if rt.empty:
+        return []
+    has_journal = db.execute("SELECT 1 FROM sqlite_master WHERE name='journal'").fetchone() is not None
+    out = []
+    for r in rt.to_dict("records"):
+        t = {k: (None if isinstance(v, float) and pd.isna(v) else v) for k, v in r.items()}
+        t["day"] = day
+        if t["entry_ts"] is not None and not pd.isna(t["entry_ts"]):
+            b = _bars(db, t["symbol"], _iso(t["entry_ts"]), _iso(t["exit_ts"]))
+            if len(b) and t["entry_px"]:
+                t["best_move"] = float(b.high.max() / t["entry_px"] - 1)
+                t["worst_move"] = float(b.low.min() / t["entry_px"] - 1)
+            after = _bars(db, t["symbol"], _iso(t["exit_ts"]), _iso(pd.Timestamp(t["exit_ts"]) + pd.Timedelta(minutes=RECOVERY_MIN)))
+            t["recovered_after_exit"] = int(bool(len(after)) and t["entry_px"] is not None and float(after.high.max()) > t["entry_px"])
+            if has_journal:
+                j = db.execute("SELECT regime, trend, breadth, news_60m FROM journal WHERE config_id = ? AND ts = ? AND side = 'BUY' LIMIT 1",
+                               (t["config_id"], _iso(t["entry_ts"]))).fetchone()
+                if j:
+                    t["regime"], t["trend"], t["breadth"], t["news_60m"] = j
+        t["outcome"], t["primary_cause"], contrib, t["summary"] = classify(t)
+        t["causes"] = contrib
+        out.append(t)
+    if write:
+        db.executescript(SCHEMA)
+        cols = ("config_id", "exit_ts", "day", "symbol", "family", "timeframe", "stop_pct", "entry_ts", "entry_px", "exit_px", "qty", "hold_min",
+                "exit_reason", "net_inr", "gross_inr", "charges_inr", "best_move", "worst_move", "recovered_after_exit", "regime", "trend",
+                "breadth", "news_60m", "outcome", "primary_cause", "causes", "summary")
+        val = lambda t, c: json.dumps(t[c]) if c == "causes" else (_iso(t[c]) if c in ("entry_ts", "exit_ts") and t.get(c) is not None else t.get(c))
+        db.executemany(f"INSERT OR REPLACE INTO trade_rca ({', '.join(cols)}) VALUES ({', '.join('?' * len(cols))})",
+                       [tuple(val(t, c) for c in cols) for t in out])
+    return out
 
 
-def weekly(exp_dir: Path, day: str) -> tuple[str, str]:
-    """(markdown, week label) for the Monday..Friday week containing `day`, from every account's stored reviews."""
-    mon, fri, label = week_of(day)
-    base = Path(exp_dir) / "daily_review"
-    revs = {}
-    for f in sorted(base.glob("*/*/review.json")) if base.exists() else []:
-        d = f.parent.name
-        if mon.isoformat() <= d <= fri.isoformat():
-            try:
-                revs[(d, f.parent.parent.name)] = json.loads(f.read_text())
-            except ValueError:
-                pass
-    L = [f"# Weekly RCA: {label} ({mon} to {fri})", "", "_From the stored evening reviews; paper trading only, real orders off._", "",
-         "## 1. Day by day", "", "| Day | Account | Trades | Won / lost | Net | Charges | Before charges |", "|---|---|---|---|---|---|---|"]
-    tot = {"trades": 0, "won": 0, "net": 0.0, "charges": 0.0, "gross": 0.0}
-    partial = False
-    seen_days = {d for d, _ in revs}
-    missing = [(mon + timedelta(days=i)).isoformat() for i in range(5) if (mon + timedelta(days=i)).isoformat() not in seen_days
-               and (mon + timedelta(days=i)) <= date.fromisoformat(day)]
-    rows = [(d, acc, r) for (d, acc), r in revs.items()] + [(d, None, None) for d in missing]
-    for d, acc, r in sorted(rows, key=lambda x: (x[0], x[1] or "")):
-        if r is None:
-            L.append(f"| {d} | — | no review recorded | | | | |")
-            continue
-        c = _counts(r)
-        mark = "" if c["source"] == "trade report" else " ¹"
-        partial |= bool(mark)
-        lost = (c["trades"] - c["won"]) if c["won"] is not None and c["trades"] is not None else None
-        L.append(f"| {d} | {acc} | {c['trades'] if c['trades'] is not None else '—'}{mark} | "
-                 f"{c['won'] if c['won'] is not None else '—'} / {lost if lost is not None else '—'} | {INR(c['net'])}{mark} | "
-                 f"{INR(c['charges'])} | {INR(c['gross'])} |")
-        tot["trades"] += c["trades"] or 0
-        tot["won"] += c["won"] or 0
-        tot["net"] += c["net"] or 0.0
-        tot["charges"] += c["charges"] or 0.0
-        tot["gross"] += c["gross"] or 0.0
-    L += [f"| **Week** | | **{tot['trades']}** | **{tot['won']} / {tot['trades'] - tot['won']}** | **{INR(tot['net'])}** | "
-          f"**{INR(tot['charges'])}{' ²' if partial else ''}** | **{INR(tot['gross'])}{' ²' if partial else ''}** |", ""]
-    if partial:
-        L += ["¹ This review predates the trade report: counts and net come from the loss study, reconciled against the trade ledger.",
-              "² Charges and before-charges totals cover only the days with a trade report.", ""]
-    # recurring causes
-    pats: dict[str, dict] = {}
-    for (d, _), r in revs.items():
-        for p in ((r.get("trade_report") or {}).get("next_time") or []):
-            if not isinstance(p, dict):
-                continue
-            a = pats.setdefault(p.get("meaning", "?"), {"days": set(), "trades": 0, "lost": 0.0, "next": p.get("next_time")})
-            a["days"].add(d); a["trades"] += p.get("trades", 0) or 0; a["lost"] += abs(p.get("lost_inr") or 0)
-    L += ["## 2. Recurring root causes", ""]
-    if pats:
-        for m, a in sorted(pats.items(), key=lambda kv: -kv[1]["lost"]):
-            L.append(f"- **{m}** on {len(a['days'])} day(s), {a['trades']} trade(s), {INR(-a['lost'])}. To test: *{a['next']}*")
-    else:
-        L.append("- None recorded.")
-    # gates
-    g: dict[str, dict] = {}
-    for (_, _), r in revs.items():
-        for x in ((r.get("opportunities") or {}).get("gate_review") or []):
-            if x.get("decision") == "accepted" or x.get("avg_30min_net") is None:
-                continue
-            a = g.setdefault(x["reason"], {"setups": 0, "w": 0.0})
-            a["setups"] += x["setups"]; a["w"] += x["setups"] * x["avg_30min_net"]
-    L += ["", "## 3. Safety layers over the week", ""]
-    L += [f"- '{k}' refused {a['setups']:,} setups averaging {PCT(a['w'] / a['setups'])} 30 minutes later"
-          + (" (protected the account)" if a["w"] < 0 else " (may have cost opportunities; hindsight)") for k, a in g.items()] or ["- No refusals recorded."]
-    # ops
-    ops = [f"- {d} {acc}: review step **{k}** {v.get('state')}: {str(v.get('error', ''))[:160]}"
-           for (d, acc), r in sorted(revs.items()) for k, v in (r.get("steps") or {}).items() if v.get("state") != "done"]
-    L += ["", "## 4. Operations", ""] + (ops or ["- Every recorded review completed."])
-    if missing:
-        L.append(f"- Sessions with no review recorded: {', '.join(missing)} (run `daily-review` for them to complete this RCA).")
-    latest = [r.get("integrity") or {} for (_, _), r in sorted(revs.items()) if (r.get("integrity") or {}).get("verdict_plain")]
-    L += ["", "## 5. Evidence verdict (latest)", "", f"- {latest[-1]['verdict_plain'] if latest else 'not available'}"]
-    L += [f"- Known weakness: {w}" for w in ((latest[-1].get("weaknesses") or []) if latest else [])]
-    L += ["",
-          "## 6. What this week does and does not show", "",
-          "- A few sessions are a small sample: patterns are hypotheses for the backtest and forward shadow portfolios, not rule changes.",
-          "- Safety layers limit damage; they do not create an edge. Whether a filter creates one is decided on unseen data.", ""]
-    return "\n".join(L), label
-
-
-def write(exp_dir: Path, rev: dict, out_dir: Path) -> dict:
-    """Write the daily RCA and refresh the week's RCA. Returns the paths."""
-    p = Path(out_dir) / "RCA.md"
-    p.write_text(daily(rev), encoding="utf-8")
-    md, label = weekly(exp_dir, rev["day"])
-    w = Path(exp_dir) / "daily_review" / "_weekly" / f"{label}.md"
-    w.parent.mkdir(parents=True, exist_ok=True)
-    w.write_text(md, encoding="utf-8")
-    return {"daily": str(p), "weekly": str(w)}
+def summary(rcas: list[dict]) -> dict:
+    by: dict[str, dict] = {}
+    for t in rcas:
+        key = t["primary_cause"].split(":")[0]
+        g = by.setdefault(key, {"cause": key, "outcome": t["outcome"], "trades": 0, "net_inr": 0.0})
+        g["trades"] += 1
+        g["net_inr"] = round(g["net_inr"] + t["net_inr"], 2)
+    return {"by_cause": sorted(by.values(), key=lambda g: g["net_inr"]),
+            "won": sum(t["outcome"] == "won" for t in rcas), "lost": sum(t["outcome"] == "lost" for t in rcas)}

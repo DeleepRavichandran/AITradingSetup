@@ -2150,7 +2150,7 @@ def create_app() -> FastAPI:
     @api.get("/rca/week")
     def rca_week(day: str = ""):
         """The week's RCA document (markdown) from the stored evening reviews; `day` = any day of that week."""
-        from nseql.screening import rca
+        from nseql.screening import rca_doc as rca
         d = day or datetime.now(views.IST).strftime("%Y-%m-%d")
         try:
             md, label = rca.weekly(st.exp_dir, d)
@@ -2161,7 +2161,7 @@ def create_app() -> FastAPI:
     @api.get("/rca/{account}/{day}")
     def rca_day(account: str, day: str):
         """One session's RCA document (markdown), written by the evening review."""
-        from nseql.screening import rca
+        from nseql.screening import rca_doc as rca
         from nseql.screening.daily_review import review_dir
         if not account.replace("_", "").replace("-", "").isalnum():
             raise HTTPException(422, "bad account")
