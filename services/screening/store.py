@@ -16,6 +16,8 @@ from __future__ import annotations
 
 import json
 import sqlite3
+from collections import deque
+from statistics import median
 import threading
 import time
 from functools import wraps
@@ -83,6 +85,30 @@ def bar_defect(o: float, h: float, l: float, c: float, v: float) -> str | None:
     return None
 
 
+# A bar that is possible in isolation but implausible next to the same stock's recent minutes (seen 2026-11-30 from 15:21:
+# Angel One candles whose "volume" was the day's running total and whose price sat ~3% away, then snapped back). Such a
+# bar is quarantined like an impossible one: it never reaches the engine, so nothing is filled, stopped or valued on it.
+SUSPECT_MIN_BARS = 20          # good minutes of this session before the check applies (the open is often wild)
+SUSPECT_VOL_X = 20             # volume at least this many times the stock's median minute volume ...
+SUSPECT_MOVE = 0.015           # ... AND the price this far from the last good minute's close, or
+SUSPECT_DAY_SHARE = 0.9        # ... AND the volume at least this share of the whole session's volume so far
+SUSPECT_WINDOW = 30            # recent good minutes used for the median
+
+
+def bar_suspect(o: float, c: float, v: float, prev_close: float, med_vol: float, day_vol: float, n: int) -> str | None:
+    """Why a POSSIBLE bar is still not trusted (None if it fits this stock's recent minutes of the same session).
+    A real large move is kept unless it also comes with a volume that one minute cannot have."""
+    if n < SUSPECT_MIN_BARS or med_vol <= 0 or prev_close <= 0 or v < SUSPECT_VOL_X * med_vol:
+        return None
+    move = max((o / prev_close - 1, c / prev_close - 1), key=abs)
+    if abs(move) > SUSPECT_MOVE:
+        return (f"suspect: volume {v:,.0f} is {v / med_vol:.0f}x this stock's usual minute and the price is {move:+.1%} "
+                f"from the last good minute")
+    if day_vol > 0 and v >= SUSPECT_DAY_SHARE * day_vol:
+        return f"suspect: volume {v:,.0f} looks like the session's running total ({v / day_vol:.0%} of the volume so far), not one minute"
+    return None
+
+
 class ScreeningStore:
     def __init__(self, path: Path):
         Path(path).parent.mkdir(parents=True, exist_ok=True)
@@ -106,6 +132,32 @@ class ScreeningStore:
         # dashboard reads by fill time (today's trades, charts); without it every page refresh scanned all orders
         self.db.execute("CREATE INDEX IF NOT EXISTS ix_orders_fill ON paper_orders(fill_ts)")
         self._readers = threading.local()
+        self._ctx: dict[str, dict] = {}         # per symbol: recent good minutes of the current session (suspect check)
+
+    def _context(self, symbol: str, ts: str) -> dict:
+        day = ts[:10]
+        cx = self._ctx.get(symbol)
+        if cx is None or cx["day"] != day:      # first bar of the session for this symbol (or after a restart): from the store
+            rows = self.db.execute("SELECT ts, close, volume FROM events WHERE symbol = ? AND ts >= ? AND ts < ? ORDER BY ts",
+                                   (symbol, day, ts)).fetchall()
+            vols = [float(r[2]) for r in rows]
+            cx = {"day": day, "last_ts": rows[-1][0] if rows else "", "close": float(rows[-1][1]) if rows else 0.0,
+                  "vols": deque(vols[-SUSPECT_WINDOW:], maxlen=SUSPECT_WINDOW), "day_vol": sum(vols), "n": len(rows)}
+            self._ctx[symbol] = cx
+        return cx
+
+    def _suspect(self, row: tuple) -> str | None:
+        symbol, ts, o, _h, _l, c, v = row
+        cx = self._context(symbol, ts)
+        if ts <= cx["last_ts"]:                 # a re-sent or out-of-order bar: the duplicate/conflict rules handle it
+            return None
+        return bar_suspect(o, c, v, cx["close"], median(cx["vols"]) if cx["vols"] else 0.0, cx["day_vol"], cx["n"])
+
+    def _remember(self, row: tuple) -> None:
+        cx = self._context(row[0], row[1])
+        if row[1] > cx["last_ts"]:
+            cx.update(last_ts=row[1], close=row[5], day_vol=cx["day_vol"] + row[6], n=cx["n"] + 1)
+            cx["vols"].append(row[6])
 
     def reader(self) -> sqlite3.Connection:
         """A read-only connection for this thread (WAL: readers never wait for the minute loop's writes, and never make it
@@ -130,14 +182,15 @@ class ScreeningStore:
                 ts = _iso(b["ts"])
                 late = 1 if processed_upto is not None and ts <= processed_upto else 0
                 row = (b["symbol"], ts, float(b["open"]), float(b["high"]), float(b["low"]), float(b["close"]), float(b["volume"]))
-                bad = bar_defect(*row[2:])
-                if bad:                         # impossible bar: never reaches the engine; kept for inspection
+                bad = bar_defect(*row[2:]) or self._suspect(row)
+                if bad:                         # impossible or implausible bar: never reaches the engine; kept for inspection
                     cur.execute("INSERT INTO event_quarantine VALUES (?,?,?,?,?,?,?,?,?,?)", (*row, source, now, bad))
                     out["quarantined"] += 1
                     continue
                 cur.execute("INSERT OR IGNORE INTO events VALUES (?,?,?,?,?,?,?,?,?,?)", (*row, source, now, late))
                 if cur.rowcount == 1:
                     out["late" if late else "accepted"] += 1
+                    self._remember(row)
                     continue
                 old = cur.execute("SELECT open, high, low, close, volume FROM events WHERE symbol=? AND ts=?", row[:2]).fetchone()
                 if tuple(old) == row[2:]:
@@ -148,6 +201,7 @@ class ScreeningStore:
             cur.execute("COMMIT")
         except Exception:
             cur.execute("ROLLBACK")
+            self._ctx.clear()                   # rebuilt from what was actually stored
             raise
         return out
 

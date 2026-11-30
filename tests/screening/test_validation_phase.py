@@ -439,3 +439,10 @@ def test_rca_reports_data_quality_from_the_account_store(tmp_path):
     sec = rca_doc.data_section(dq)
     assert "catch-up" in sec and "data-quality day" in sec
     assert "data-quality day" not in rca_doc.data_section(rca_doc.data_quality(acc, "2026-11-16"))
+    con = sqlite3.connect(acc / "screening.sqlite")             # 2026-11-30: refused candles are reported, with their times
+    con.execute("INSERT INTO event_quarantine VALUES ('SYN001','2026-11-17T15:21:00',1,1,1,1,9e6,'live',0,"
+                "'suspect: volume 9,000,000 looks like the session''s running total')")
+    con.commit(); con.close()
+    dq = rca_doc.data_quality(acc, "2026-11-17")
+    assert dq["quarantined"] == 1 and dq["suspect"] == 1 and dq["quarantine_from"] == "15:21"
+    assert "1 candles refused** (1 suspicious" in rca_doc.data_section(dq)

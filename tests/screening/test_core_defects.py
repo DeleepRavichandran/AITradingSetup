@@ -312,3 +312,45 @@ def test_d4_catch_up_still_lets_a_position_exit_but_only_at_a_price_after_the_de
     assert len(s) == 1 and s[0][2][11:16] == "09:48" and sch.engine.pos[0] == 0
     # and catch-up never opened anything new
     assert len(fills(sch, "BUY")) == 1
+
+
+# -------------------------------------------------------------- suspicious candles (2026-11-30, real)
+def test_suspect_bar_rule_keeps_real_moves_and_refuses_day_total_volumes():
+    from nseql.screening.store import bar_suspect
+    args = dict(prev_close=513.1, med_vol=100_000, day_vol=9_000_000, n=300)
+    assert bar_suspect(498.4, 498.05, 7_304_848, **args).startswith("suspect: volume 7,304,848 is 73x")      # KOTAKBANK 15:21
+    assert "running total" in bar_suspect(508.0, 508.9, 8_971_561, **{**args, "prev_close": 510.0})          # day-total volume, small move
+    assert bar_suspect(498.0, 497.0, 500_000, **args) is None          # a real 3% drop on 5x volume is kept (stops must see it)
+    assert bar_suspect(513.0, 513.5, 3_000_000, **args) is None        # a 30x volume spike at the same price is kept
+    assert bar_suspect(498.0, 498.0, 7_000_000, **{**args, "n": 10}) is None   # too few minutes of this session to judge
+
+
+def test_suspect_candles_never_fill_an_exit_the_order_waits_for_a_good_candle(tmp_path):
+    """2026-11-30 (real): the 15:15 square-off filled at 15:21 on Angel One candles whose volume was the day's running total
+    and whose prices sat ~3% away (KOTAKBANK 513.10 -> 498.05 -> 511.55). Such candles are now quarantined: the exit waits
+    and fills on the next good candle, never on the implausible price."""
+    sch = sched(tmp_path, [("AAA", True)], {"09:20": {0: "BUY"}, "10:00": {0: "EXIT"}}, portfolio=rules(100_000, per_trade_pct=0.1))
+    bars = flat(100.0, 45, vol=100_000)                                                # 09:16..10:00, ordinary minutes
+    run(sch, bars)
+    assert [f[2][11:16] for f in fills(sch, "BUY")] == ["09:22"]
+    bad = {(T("10:01") + pd.Timedelta(minutes=k)).strftime("%H:%M"): [bar(s, T("10:01") + pd.Timedelta(minutes=k), 97.0, 6_000_000 + k)
+                                                                        for s in ("AAA", "BBB")] for k in range(3)}
+    run(sch, bad)                                                                       # 10:01..10:03: day-total volume, -3%
+    assert fills(sch, "SELL") == []
+    q = sch.store.db.execute("SELECT COUNT(*), MIN(reason) FROM event_quarantine").fetchone()
+    assert q[0] == 6 and q[1].startswith("suspect")
+    run(sch, flat(100.2, 3, start="10:04", vol=100_000))                               # good candles again
+    s = fills(sch, "SELL")
+    assert len(s) == 1 and s[0][2][11:16] == "10:04" and abs(s[0][4] - 100.2) < 0.5 and sch.engine.pos[0] == 0
+
+
+def test_suspect_check_survives_a_restart_and_resets_each_session(tmp_path):
+    from nseql.screening.store import ScreeningStore
+    st = ScreeningStore(tmp_path / "s.sqlite")
+    day = [bar("AAA", T("09:16") + pd.Timedelta(minutes=k), 100.0, 100_000) for k in range(30)]
+    st.add_events(day, processed_upto=None, source="t")
+    st2 = ScreeningStore(tmp_path / "s.sqlite")                                         # restart: context rebuilt from the store
+    out = st2.add_events([bar("AAA", T("09:46"), 97.0, 6_000_000)], processed_upto=None, source="t")
+    assert out["quarantined"] == 1
+    nxt = pd.Timestamp("2026-12-01T09:16:00")                                           # next session: a big opening bar is not judged
+    assert st2.add_events([bar("AAA", nxt, 97.0, 6_000_000)], processed_upto=None, source="t")["accepted"] == 1

@@ -230,6 +230,11 @@ def data_quality(account: Path, day: str) -> dict | None:
         nxt = (date.fromisoformat(day) + timedelta(days=1)).isoformat()
         cyc = con.execute("SELECT mode, lag_s FROM cycles WHERE status='processed' AND minute >= ? AND minute < ?", (day, nxt)).fetchall()
         ev = con.execute("SELECT COUNT(*), SUM(late), COUNT(DISTINCT symbol) FROM events WHERE ts >= ? AND ts < ?", (day, nxt)).fetchone()
+        try:
+            q = con.execute("SELECT COUNT(*), SUM(reason LIKE 'suspect%'), MIN(ts), MAX(ts) FROM event_quarantine WHERE ts >= ? AND ts < ?",
+                            (day, nxt)).fetchone()
+        except sqlite3.OperationalError:            # an account created before quarantine existed
+            q = (0, 0, None, None)
     finally:
         con.close()
     if not cyc and not ev[0]:
@@ -238,18 +243,23 @@ def data_quality(account: Path, day: str) -> dict | None:
     syms = ev[2] or 0
     return {"minutes": len(cyc), "catch_up": sum(1 for m, _ in cyc if m == "catch-up"),
             "lag_p50_s": lags[len(lags) // 2] if lags else None, "lag_max_s": lags[-1] if lags else None,
-            "bars": ev[0], "late_bars": int(ev[1] or 0), "symbols": syms, "missing_bars": max(0, syms * 375 - (ev[0] or 0))}
+            "bars": ev[0], "late_bars": int(ev[1] or 0), "symbols": syms, "missing_bars": max(0, syms * 375 - (ev[0] or 0)),
+            "quarantined": int(q[0] or 0), "suspect": int(q[1] or 0), "quarantine_from": (q[2] or "")[11:16], "quarantine_to": (q[3] or "")[11:16]}
 
 
 def data_section(dq: dict | None) -> str:
     if not dq:
         return ""
-    bad = dq["catch_up"] > 10 or dq["late_bars"] > 50
+    bad = dq["catch_up"] > 10 or dq["late_bars"] > 50 or dq.get("quarantined", 0) > 0
     L = ["", "## 11. Data quality (what the feed delivered)", "",
          f"- {dq['minutes']} minutes processed; **{dq['catch_up']} catch-up** (decided too late to trade new buys)"
          + (f", {dq['catch_up'] / max(dq['minutes'], 1):.0%} of the session" if dq["minutes"] else ""),
          f"- Candles: {dq['bars']:,} from {dq['symbols']} stocks; **{dq['late_bars']} arrived late**; about {dq['missing_bars']} missing",
          f"- Decision lag: median {dq['lag_p50_s']:.0f} s, worst {dq['lag_max_s']:.0f} s" if dq["lag_p50_s"] is not None else "- Decision lag: not recorded"]
+    if dq.get("quarantined"):
+        L.append(f"- **{dq['quarantined']} candles refused** ({dq['suspect']} suspicious: volume and price that one minute cannot have; "
+                 f"the rest impossible), between {dq['quarantine_from']} and {dq['quarantine_to']}. Nothing was filled, stopped or "
+                 "valued on them; an order waiting on such a stock filled on its next good candle.")
     if bad:
         L.append("- **This was a data-quality day:** part of the result reflects the feed, not the strategy. Check the feed errors "
                  "(Angel One rate limits) before drawing conclusions about the trades.")
