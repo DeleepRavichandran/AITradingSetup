@@ -43,6 +43,8 @@ from nseql.execution.brokers.zerodha import ZerodhaKite
 from nseql.execution.gate import COMPLIANCE_ITEMS, LiveGate
 from nseql.instruments import structure
 from nseql.notify.whatsapp import WhatsAppNotifier
+from nseql.notify import alerts as alerts_mod
+from nseql.notify.telegram import Notifiers, TelegramNotifier
 from nseql.paper.feed import KiteDailyFeed, ReplayFeed
 from nseql.paper.scheduler import PaperScheduler
 from nseql.paper.store import SessionStore
@@ -106,7 +108,7 @@ class State:
         self.exp_dir.mkdir(parents=True, exist_ok=True)
         self.registry = Registry(self.settings.registry_path)
         self.kill = KillSwitch(self.exp_dir / "kill_switch.json")      # survives restarts
-        self.notifier = WhatsAppNotifier.from_env()
+        self.notifier = Notifiers({"telegram": TelegramNotifier.from_env(), "whatsapp": WhatsAppNotifier.from_env()})
         self.gate = LiveGate(self.exp_dir / "approvals", self.exp_dir / "compliance.json", self.kill, self.settings)
         self.events = EventStore(self.exp_dir / "events.sqlite")
         self.jobs: dict[str, dict] = {}
@@ -257,7 +259,7 @@ def create_app() -> FastAPI:
                 "live_trading_note": "read from the environment at start-up; cannot be changed through this API or by any agent",
                 "data_dir": str(st.data_dir), "experiments_dir": str(st.exp_dir), "auth_required": not insecure_local,
                 "credentials": {"anthropic": llm_mod.credentials_present(), "kite": st.settings.kite_credentials_present,
-                                "whatsapp": st.notifier.configured,
+                                "whatsapp": st.notifier.channels["whatsapp"].configured, "telegram": st.notifier.channels["telegram"].configured,
                                 "human_approval_secret_visible_to_api": bool(os.environ.get("HUMAN_APPROVAL_SECRET"))},
                 "risk_limits_default": RiskLimits().to_dict(), "sandbox_limits": sandbox.SandboxLimits().__dict__,
                 "compliance": [{"key": k, "text": v, "done": st.gate.compliance()[k]} for k, v in COMPLIANCE_ITEMS.items()]}
@@ -1466,7 +1468,10 @@ def create_app() -> FastAPI:
         up = update_status(st.exp_dir)
         rows.append({"module": "Self-update", "status": up["status"], "detail": up["detail"]})
         n = st.notifier.status()
-        rows.append({"module": "WhatsApp notifications", "status": "unverified" if n["configured"] else "not configured", "detail": n["status"]})
+        tg, wa = n["channels"]["telegram"], n["channels"]["whatsapp"]
+        rows.append({"module": "Telegram alerts", "status": "configured" if tg["configured"] else "not configured",
+                     "detail": "outbound only; " + (f"{tg['recipients']} chat(s)" if tg["configured"] else "set TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID in .env")})
+        rows.append({"module": "WhatsApp notifications", "status": "unverified" if wa["configured"] else "not configured", "detail": wa["status"]})
         return rows
 
     @api.get("/readiness")
@@ -2645,6 +2650,70 @@ def create_app() -> FastAPI:
                 print(f"[premarket] error: {type(e).__name__}: {e}", flush=True)
             time.sleep(30)
 
+    def _alert_view(now: datetime | None = None) -> dict | None:
+        """Read-only view of the live paper account for Telegram alerts (store reader connection: never blocks trading)."""
+        from nseql.screening import daily_review as DR
+        from nseql.screening import premarket as PM
+        from nseql.screening.metrics import _next_day
+        from nseql.screening.registry import FAMILIES
+        from nseql.screening.universe import _rule_name
+        sch = _screening_open()
+        if sch is None:
+            return None
+        now = now or datetime.now(views.IST).replace(tzinfo=None)
+        day = now.strftime("%Y-%m-%d")
+        db, snap = sch.store.reader(), sch.engine.x.snapshot()
+        idx = {str(i): k for k, i in enumerate(sch.reg.ids)}
+        def rule(cid):
+            k = idx.get(cid)
+            return _rule_name(FAMILIES[sch.reg.fam[k]], sch.reg.params[k]) if k is not None else None
+        rows = db.execute("SELECT fill_key, ts, config_id, symbol, side, qty, price, charges_paise, realized_paise FROM paper_fills "
+                          "WHERE ts >= ? AND ts < ? ORDER BY ts", (day, _next_day(day))).fetchall()
+        fills = [{"key": r["fill_key"], "ts": r["ts"], "symbol": r["symbol"], "side": r["side"], "qty": r["qty"], "price": r["price"],
+                  "charges_inr": (r["charges_paise"] or 0) / 100, "strategy": rule(r["config_id"]),
+                  "realized_inr": None if r["realized_paise"] is None else r["realized_paise"] / 100} for r in rows]
+        last = db.execute("SELECT MAX(minute) FROM cycles WHERE status='processed'").fetchone()[0]
+        from nseql.screening.metrics import account_figures
+        fig = account_figures(sch, screening.get("meta") or {}, day)
+        sells = [f for f in fills if f["side"] == "SELL"]
+        summary = {"equity": fig["equity_now"], "pnl_today": fig["pnl_today"], "since_start": fig["equity_now"] - fig["starting_capital"],
+                   "buys": sum(f["side"] == "BUY" for f in fills), "sells": len(sells),
+                   "realised": sum(f["realized_inr"] or 0 for f in sells), "charges": sum(f["charges_inr"] for f in fills),
+                   "open_positions": snap["open_positions"]}
+        pm_file = PM.store_dir(st.exp_dir) / f"{day}.json"
+        pm = json.loads(pm_file.read_text(encoding="utf-8")) if pm_file.exists() else None
+        rca = None
+        root = (screening.get("meta") or {}).get("root")
+        if root:
+            f = DR.review_dir(st.exp_dir, Path(root).name, day) / "RCA.md"
+            if f.exists():
+                rca = alerts_mod.rca_excerpt(f.read_text(encoding="utf-8"))
+        return {"day": day, "now": now.isoformat(timespec="seconds"), "market_open": views.market_session(_calendar(), now).get("open", False),
+                "fills": fills, "entries_today": snap.get("entries_today"), "entries_allowed": snap.get("entries_allowed_today"),
+                "halted_today": bool(snap.get("halted_today")), "kill_switch": st.kill.engaged,
+                "last_processed": last, "premarket": pm, "summary": summary, "rca": rca}
+
+    def _alert_loop():
+        """Telegram alerts: every 30 s, send what is new. Outbound only; never changes anything in the lab."""
+        store = alerts_mod.AlertState(st.exp_dir / "alerts_state.json")
+        cats = alerts_mod.categories(os.environ.get("TELEGRAM_ALERTS"))
+        tg = st.notifier.channels["telegram"]
+        def send(event, text):
+            ok = tg.send(event, text)
+            st.registry.audit("notifier", "NOTIFICATION", event=event, text=text[:300], delivered=ok, channel="telegram")
+            return ok
+        while True:
+            try:
+                v = _alert_view()
+                if v is not None:
+                    alerts_mod.step(v, store, send, cats)
+            except Exception as e:                  # noqa: BLE001 - alerts must never disturb the lab
+                print(f"[alerts] error: {type(e).__name__}: {e}", flush=True)
+            time.sleep(30)
+
+    app.state.alert_view = _alert_view
+    if st.notifier.channels["telegram"].configured and os.environ.get("NSEQL_LIVE_SCREENING", "").lower() == "angelone":
+        threading.Thread(target=_alert_loop, name="telegram-alerts", daemon=True).start()
     if os.environ.get("NSEQL_LIVE_SCREENING", "").lower() == "angelone":
         threading.Thread(target=_premarket_loop, name="premarket", daemon=True).start()
     if os.environ.get("NSEQL_NEWS_WATCH", "").lower() == "true" or (

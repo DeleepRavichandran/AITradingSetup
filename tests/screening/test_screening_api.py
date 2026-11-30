@@ -71,6 +71,12 @@ def test_replay_lists_filters_and_restart(boot):
     assert pf["shared_capital"] and pf["mode"] == "realistic" and pf["cash_inr"] - pf["reserved_inr"] >= 0
     buys = c.get("/api/screening/signals?decision=BUY&limit=1").json()["total"]
     assert sum(pf["refused_signals"].values()) + c.get("/api/screening/orders?side=BUY&limit=1").json()["total"] == buys
+    from datetime import datetime as _dt
+    last_fill = c.get("/api/screening/fills?limit=1").json()["rows"][0]["ts"]
+    av = c.app.state.alert_view(_dt.fromisoformat(last_fill[:19]))          # Telegram alert view on the replay's last trading day
+    assert av["day"] == last_fill[:10] and av["fills"] and all(f["side"] in ("BUY", "SELL") and f["qty"] > 0 for f in av["fills"])
+    assert av["summary"]["buys"] + av["summary"]["sells"] == len(av["fills"]) and av["last_processed"]
+    assert all(f["realized_inr"] is not None for f in av["fills"] if f["side"] == "SELL")
     fl = c.get("/api/screening/fills?limit=5").json()
     assert fl["total"] >= c.get("/api/screening/orders?status=filled").json()["total"]
     ov = c.get("/api/screening/overview").json()
@@ -83,6 +89,7 @@ def test_replay_lists_filters_and_restart(boot):
     rd = {m["module"]: m for m in c.get("/api/readiness").json()["modules"]}
     assert rd["Live order routing"]["status"] == "disabled" and rd["Angel One adapter"]["status"] in ("not configured", "unverified")
     assert rd["Market data"]["status"] == "ready" and "SYNTHETIC" in rd["Market data"]["detail"]
+    assert rd["Telegram alerts"]["status"] == "not configured" and "TELEGRAM_BOT_TOKEN" in rd["Telegram alerts"]["detail"]
     acc = c.get("/api/screening/signals?decision=BUY&alloc_status=accepted&limit=5").json()
     assert acc["total"] == ov["signals"]["buy_allocation"].get("accepted", 0) and all(r["alloc_reason"] for r in acc["rows"])
     # read-only viewer can look but cannot start a replay

@@ -15,7 +15,7 @@ export default function System() {
       {d && <>
         <Issues testid="ops-issues" items={[
           ...(d.sandbox && !d.sandbox.network_namespace ? [{ issue: "The sandbox for generated code is unavailable", affects: "Strategy Code, AI Research Agents, Command Center research run", tone: "crit" as const }] : []),
-          ...(d.notifications && d.notifications.status !== "configured" && d.notifications.status !== "ok" ? [{ issue: `WhatsApp notifications: ${d.notifications.status}`, affects: "alerts (kill switch, feed, daily summary)" }] : []),
+          ...(d.notifications && !d.notifications.configured ? [{ issue: "Telegram alerts are not set up (add TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID to .env)", affects: "alerts (trades, limits, bot health, daily summary, RCA)" }] : []),
           ...((jobs.data || []).filter((j: any) => j.status === "error").slice(-5).map((j: any) => ({ issue: `Job ${j.kind} failed: ${j.error || "no detail"}`, affects: j.kind, tone: "crit" as const }))),
           ...((d.features || []).filter((f: any) => /unavailable|degraded|error|blocked/i.test(String(f.status))).map((f: any) => ({ issue: `${f.feature}: ${f.status}`, affects: f.feature }))),
           ...(d.storage?.disk_free_gb != null && d.storage.disk_free_gb < 2 ? [{ issue: `Low disk space: ${d.storage.disk_free_gb} GB free`, affects: "ledgers, datasets, checkpoints", tone: "crit" as const }] : []),
@@ -31,10 +31,11 @@ export default function System() {
               {d.sandbox ? <KV items={[["isolation", <Badge key="n" s={d.sandbox.network_namespace ? "network + filesystem + PID isolated" : "UNAVAILABLE — generated code will not run"} tone={d.sandbox.network_namespace ? "good" : "crit"} />], ["detail", d.sandbox.detail], ["CPU limit", na(d.sandbox.cpu_seconds, (x) => `${x}s`)], ["memory limit", na(d.sandbox.memory_mb, (x) => `${x} MB`)],
                 ["wall-clock limit", na(d.sandbox.wall_seconds, (x) => `${x}s`)], ["environment", "scrubbed: no API keys, broker tokens or approval secret"], ["execution package", "refuses to import inside the sandbox"]]} /> : na(null)}
             </Card>
-            <Card title="WhatsApp notifications" right={<button onClick={test}>Send test</button>}>
-              {d.notifications ? <><KV items={[["status", <Badge key="s" s={d.notifications.status} />], ["recipients", na(d.notifications.recipients)], ["mode", na(d.notifications.mode)], ["Graph API version", na(d.notifications.api_version)]]} />
+            <Card title="Alerts" right={<button onClick={test}>Send test</button>}>
+              {d.notifications ? <><KV items={[["Telegram", <Badge key="t" s={d.notifications.channels?.telegram?.status ?? d.notifications.status} />], ["Telegram chats", na(d.notifications.channels?.telegram?.recipients)],
+                ["WhatsApp", <Badge key="w" s={d.notifications.channels?.whatsapp?.status ?? "not configured"} />], ["direction", "outbound only: nothing can be controlled from a chat"]]} />
                 {note && <p style={{ marginTop: 8 }}>{note}</p>}
-                <DataTable wrap maxHeight={170} cols={[{ key: "ts", f: (r) => r.ts.replace("T", " ") }, { key: "event" }, { key: "ok", label: "sent", f: (r) => <Badge s={r.ok ? "delivered" : "not sent"} tone={r.ok ? "good" : "warn"} /> }, { key: "text" }, { key: "detail" }]} rows={[...(d.notifications.recent || [])].reverse()} empty="No notifications attempted yet." /></> : na(null)}
+                <DataTable wrap maxHeight={170} cols={[{ key: "ts", f: (r) => r.ts.replace("T", " ") }, { key: "event" }, { key: "ok", label: "sent", f: (r) => <Badge s={r.ok ? "delivered" : "not sent"} tone={r.ok ? "good" : "warn"} /> }, { key: "text" }, { key: "detail" }]} rows={[...(d.notifications.channels?.telegram?.recent || d.notifications.recent || [])].reverse()} empty="No alerts attempted yet." /></> : na(null)}
             </Card>
           </div>
         </details>

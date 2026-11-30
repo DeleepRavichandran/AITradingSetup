@@ -96,7 +96,33 @@ Optional: put NSE's holiday list in `experiments/holidays.json` as
 What this is not: it is end-of-day only (no intraday strategies, no tick data), it simulates fills
 from daily candles, and it has been tested against a simulated Kite, not the real one.
 
-## 4. WhatsApp alerts
+## 4. Telegram alerts (recommended)
+
+The lab sends alerts to Telegram while the live paper bot runs. It only sends: it never reads Telegram messages,
+so nothing (orders, settings, the kill switch) can be controlled from a chat.
+
+Setup, once, on the laptop:
+1. In Telegram, message **@BotFather**, send `/newbot`, pick a name, and copy the token.
+2. Send any message (e.g. "hi") to your new bot.
+3. In a browser open `https://api.telegram.org/bot<TOKEN>/getUpdates` and copy the number after `"chat":{"id":`.
+4. Add to `.env` (never commit it): `TELEGRAM_BOT_TOKEN=...` and `TELEGRAM_CHAT_ID=...`, then restart the lab.
+5. System page → Alerts → **Send test**. The first start also sends "Telegram alerts are on".
+
+What you get (choose with `TELEGRAM_ALERTS`, default all):
+
+| Category | Alert |
+|---|---|
+| `fills` | every paper BUY and SELL, with price, strategy, charges and booked P&L |
+| `limits` | daily buy limit reached, daily loss limit hit, kill switch engaged |
+| `health` | no candle processed for over 5 minutes in market hours, and when it recovers |
+| `premarket` | the pre-market shadow picks (not traded) |
+| `summary` | after 15:35: account value, P&L today, buys, sells, booked P&L, charges, open positions |
+| `rca` | the daily RCA once the review has written it |
+
+Sent alerts are remembered in `experiments/alerts_state.json`, so a restart never repeats them. If Telegram is
+unreachable, the alert is retried on the next pass (every 30 seconds). The token never appears in logs or the API.
+
+## 4b. WhatsApp alerts
 
 Uses the WhatsApp Business Cloud API (Meta). You need a Meta developer app with the WhatsApp
 product, a system-user access token, the sending number's phone-number ID, and — for alerts sent
