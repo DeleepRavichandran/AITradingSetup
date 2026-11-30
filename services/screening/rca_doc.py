@@ -221,7 +221,20 @@ def weekly(exp_dir: Path, day: str) -> tuple[str, str]:
 def write(exp_dir: Path, rev: dict, out_dir: Path) -> dict:
     """Write the daily RCA and refresh the week's RCA. Returns the paths."""
     p = Path(out_dir) / "RCA.md"
-    p.write_text(daily(rev), encoding="utf-8")
+    doc = daily(rev)
+    ev = Path(exp_dir) / "premarket" / f"{rev['day']}.eval.json"
+    sel = Path(exp_dir) / "premarket" / f"{rev['day']}.json"
+    if ev.exists() and sel.exists():
+        e, s = json.loads(ev.read_text()), json.loads(sel.read_text())
+        doc += "\n".join(["", "## 10. Pre-market shadow selection (not traded)", "",
+                          f"- Chosen at {s['decided_at']}" + (" (AFTER the open: not evidence)" if s.get("late") else " (before the open)")
+                          + f": {', '.join(s['selected'])}",
+                          f"- Open-to-close: selected {PCT(e.get('selected_move'))}, the rest {PCT(e.get('others_move'))}, "
+                          f"random pick {PCT(e.get('placebo_move'))}",
+                          f"- Bot trades: {e['bot_trades_selected']} in selected stocks ({INR(e['bot_net_selected'])}), "
+                          f"{e['bot_trades_others']} in the rest ({INR(e['bot_net_others'])})",
+                          "- One day decides nothing: a reading needs 20 on-time sessions.", ""])
+    p.write_text(doc, encoding="utf-8")
     md, label = weekly(exp_dir, rev["day"])
     w = Path(exp_dir) / "daily_review" / "_weekly" / f"{label}.md"
     w.parent.mkdir(parents=True, exist_ok=True)

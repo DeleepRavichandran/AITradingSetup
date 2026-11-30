@@ -188,6 +188,7 @@ export function fixtures(state) {
     "/integrity/anchors": () => VEGA.anchors,
     "/brain": () => VEGA.brain,
     "/research/desk": () => VEGA.desk,
+    "/premarket": () => VEGA.premarket,
     "/structure": () => VEGA.structure,
     "/research/concepts": () => VEGA.concepts,
     "/heatmaps": () => VEGA.heatmaps.catalog,

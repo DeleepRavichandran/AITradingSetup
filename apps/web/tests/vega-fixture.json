@@ -15120,5 +15120,142 @@
     "topic": null
    }
   ]
+ },
+ "premarket": {
+  "version": "PM-1.0",
+  "sessions_evaluated": 0,
+  "late_excluded": 0,
+  "selected_vs_others": {
+   "sessions": 0
+  },
+  "selected_vs_random": {
+   "sessions": 0
+  },
+  "bot": {
+   "trades_selected": 0,
+   "net_per_trade_selected": null,
+   "trades_others": 0,
+   "net_per_trade_others": null
+  },
+  "latest": {
+   "version": "PM-1.0",
+   "day": "2026-11-18",
+   "decided_at": "2026-11-18T09:05:00",
+   "late": false,
+   "k": 8,
+   "selected": [
+    "SYN005",
+    "SYN000",
+    "SYN002",
+    "SYN003",
+    "SYN001",
+    "SYN004"
+   ],
+   "placebo": [
+    "SYN000",
+    "SYN001",
+    "SYN002",
+    "SYN003",
+    "SYN004",
+    "SYN005"
+   ],
+   "universe": [
+    "SYN000",
+    "SYN001",
+    "SYN002",
+    "SYN003",
+    "SYN004",
+    "SYN005"
+   ],
+   "inputs": [
+    {
+     "symbol": "SYN005",
+     "ret20": 28.229148,
+     "ret5": 25.720615,
+     "vol_ratio": 20.768303,
+     "atr_pct": 0.070715,
+     "bot_record": 0.0,
+     "bot_trades": 0,
+     "fa_view": null,
+     "last_session": "2026-11-17",
+     "rs20": 9.342284,
+     "rs5": 6.552477,
+     "score": 2.6165632683932207
+    },
+    {
+     "symbol": "SYN000",
+     "ret20": 24.476828,
+     "ret5": 26.055482,
+     "vol_ratio": 20.147031,
+     "atr_pct": 0.072569,
+     "bot_record": 0.0,
+     "bot_trades": 0,
+     "fa_view": null,
+     "last_session": "2026-11-17",
+     "rs20": 5.589963,
+     "rs5": 6.887344,
+     "score": 1.8048258680642122
+    },
+    {
+     "symbol": "SYN002",
+     "ret20": 20.3208,
+     "ret5": 20.3208,
+     "vol_ratio": 19.26891,
+     "atr_pct": 0.072818,
+     "bot_record": 0.0,
+     "bot_trades": 0,
+     "fa_view": null,
+     "last_session": "2026-11-17",
+     "rs20": 1.433935,
+     "rs5": 1.152662,
+     "score": 0.5796904812997317
+    },
+    {
+     "symbol": "SYN003",
+     "ret20": 2.361307,
+     "ret5": 2.262063,
+     "vol_ratio": 21.513838,
+     "atr_pct": 0.056596,
+     "bot_record": -4.463462,
+     "bot_trades": 172,
+     "fa_view": null,
+     "last_session": "2026-11-17",
+     "rs20": -16.525557,
+     "rs5": -16.906074,
+     "score": -1.4282789214233904
+    },
+    {
+     "symbol": "SYN001",
+     "ret20": 17.452929,
+     "ret5": 18.015476,
+     "vol_ratio": 17.47721,
+     "atr_pct": 0.074196,
+     "bot_record": -5.268208,
+     "bot_trades": 163,
+     "fa_view": null,
+     "last_session": "2026-11-17",
+     "rs20": -1.433935,
+     "rs5": -1.152662,
+     "score": -1.549936588365004
+    },
+    {
+     "symbol": "SYN004",
+     "ret20": 15.992974,
+     "ret5": 15.005296,
+     "vol_ratio": 19.291658,
+     "atr_pct": 0.079565,
+     "bot_record": -7.970702,
+     "bot_trades": 161,
+     "fa_view": null,
+     "last_session": "2026-11-17",
+     "rs20": -2.89389,
+     "rs5": -4.162842,
+     "score": -2.022864107968771
+    }
+   ],
+   "note": "shadow selection: recorded before the open, never used for trading"
+  },
+  "min_sessions": 20,
+  "note": "shadow only: the bot's trading is unchanged; a reading needs 20 on-time sessions"
  }
 }

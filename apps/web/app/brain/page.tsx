@@ -12,6 +12,7 @@ const yn = (v: any) => (v === true ? "pass" : v === false ? "fail" : "unknown");
 export default function Brain() {
   const q = useApi<any>("/brain", 120000);
   const desk = useApi<any>("/research/desk", 120000);
+  const pm = useApi<any>("/premarket", 120000);
   const cs = useApi<any>("/research/concepts", 300000).data;
   const csRows = (cs?.results || []).filter((r: any) => r.horizon === 6);
   const d = q.data;
@@ -128,6 +129,18 @@ export default function Brain() {
               <span><b>{r.methodology}</b>: {r.action}<span className="st">{r.why}</span></span></li>)}</ul></div>
           </section>
         </div>
+
+        <section className="vp" style={{ marginTop: 14 }} aria-labelledby="pm-h">
+          <div className="h"><div><h2 id="pm-h">Pre-market shadow selection</h2><div className="sub2">Chosen before 09:15 from data known at the previous close; never traded; judged against the rest and a random pick</div></div>
+            {pm.data?.selected_vs_random?.reading && <Tag tone={pm.data.selected_vs_random.reading.startsWith("ahead") ? "ok" : pm.data.selected_vs_random.reading.startsWith("behind") ? "no" : "wait"} testid="pm-reading">vs random: {pm.data.selected_vs_random.reading}</Tag>}</div>
+          {pm.data?.latest ? <div className="b vlist" data-testid="premarket">
+            <div><span>{pm.data.latest.day} (chosen {String(pm.data.latest.decided_at).slice(11, 16)}{pm.data.latest.late ? ", after the open: not evidence" : ""})</span><b>{pm.data.latest.selected.join(", ")}</b></div>
+            <div><span>Random pick of the same size</span><b>{pm.data.latest.placebo.join(", ")}</b></div>
+            <div><span>Sessions evaluated (on time)</span><b>{pm.data.sessions_evaluated} of {pm.data.min_sessions} needed</b></div>
+            <div><span>Bot net per trade: selected / other stocks</span><b>{pm.data.bot.net_per_trade_selected == null ? "—" : `₹${pm.data.bot.net_per_trade_selected.toFixed(0)}`} / {pm.data.bot.net_per_trade_others == null ? "—" : `₹${pm.data.bot.net_per_trade_others.toFixed(0)}`}</b></div>
+          </div> : <p className="empty">The first selection is made before tomorrow's open (09:00-09:14).</p>}
+          <div className="ft"><span>{pm.data?.note || "shadow only: the bot's trading is unchanged"}</span></div>
+        </section>
 
         <section className="vp" style={{ marginTop: 14 }} aria-labelledby="dk-h">
           <div className="h"><div><h2 id="dk-h">Research desk: methodologies found and tested</h2><div className="sub2">Discovered in open research (arXiv, OpenAlex) or supplied by you; a claim is never evidence; incomplete rules are not filled in</div></div>

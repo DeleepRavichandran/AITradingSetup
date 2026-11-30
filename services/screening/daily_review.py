@@ -245,6 +245,11 @@ def run(account: Path, day: str, exp_dir: Path, steps: tuple[str, ...] = STEPS, 
                 sub.unlink(missing_ok=True)
     rev = build(account.name, day, results, st)
     _write(out / "review.json", rev)
+    try:                                   # pre-market shadow selection: how did today's list do? (no effect on trading)
+        from nseql.screening import premarket as PM
+        PM.evaluate_day(exp_dir, account, day)
+    except Exception:                      # noqa: BLE001 - a shadow evaluation never blocks the review
+        pass
     try:                                   # operator: "always prepare RCA document" (daily RCA.md + this week's RCA)
         from nseql.screening import rca_doc
         rca_doc.write(exp_dir, rev, out)

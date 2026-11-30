@@ -2147,6 +2147,12 @@ def create_app() -> FastAPI:
         from nseql.screening import feature_study as FS
         return clean(FS.latest(st.exp_dir))
 
+    @api.get("/premarket")
+    def premarket_view():
+        """Pre-market shadow selection: today's list with its inputs and the forward evidence so far (read-only)."""
+        from nseql.screening import premarket as PM
+        return clean(PM.summary(st.exp_dir))
+
     @api.get("/rca/week")
     def rca_week(day: str = ""):
         """The week's RCA document (markdown) from the stored evening reviews; `day` = any day of that week."""
@@ -2611,6 +2617,29 @@ def create_app() -> FastAPI:
     if os.environ.get("NSEQL_LIVE_SCREENING", "").lower() == "angelone":
         screening["live"] = {"state": "starting", "broker": "angelone"}     # before any request can reopen the account read-only
         threading.Thread(target=_start_live_screening, name="live-screening-bootstrap", daemon=True).start()
+    def _premarket_loop():
+        """Pre-market shadow selection: once per trading day between 09:00 and 09:14 IST, from data known at the previous
+        close. A shadow only: the live bot's trading is unchanged (premarket.py is never imported by trading code)."""
+        from nseql.screening import integrity as I
+        from nseql.screening import premarket as PM
+        from nseql.screening.evidence_guard import GuardedLedger
+        while True:
+            try:
+                now = datetime.now(views.IST).replace(tzinfo=None)
+                day = now.strftime("%Y-%m-%d")
+                meta = screening.get("meta") or {}
+                if (meta.get("mode") == "live" and _calendar().is_session(now.date()) and "09:00" <= now.strftime("%H:%M") < PM.OPEN_HHMM
+                        and not (PM.store_dir(st.exp_dir) / f"{day}.json").exists()):
+                    syms = [s for s in meta.get("symbols", []) if not s.replace(" ", "").upper().startswith("NIFTY")]
+                    rec = PM.select(st.exp_dir, st.data_dir, Path(meta["root"]), syms, day, now=now,
+                                    ledger=GuardedLedger(I.Ledger(st.exp_dir), "research"))
+                    print(f"[premarket] {day}: shadow selection {', '.join(rec['selected'])}", flush=True)
+            except Exception as e:                  # noqa: BLE001 - a shadow must never disturb the lab
+                print(f"[premarket] error: {type(e).__name__}: {e}", flush=True)
+            time.sleep(30)
+
+    if os.environ.get("NSEQL_LIVE_SCREENING", "").lower() == "angelone":
+        threading.Thread(target=_premarket_loop, name="premarket", daemon=True).start()
     if os.environ.get("NSEQL_NEWS_WATCH", "").lower() == "true" or (
             os.environ.get("NSEQL_LIVE_SCREENING", "").lower() == "angelone" and os.environ.get("NSEQL_NEWS_WATCH", "").lower() != "false"):
         st.news_watch.start()                       # news every 5 min, market pulse every 15 min while open

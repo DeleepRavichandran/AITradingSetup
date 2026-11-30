@@ -380,3 +380,44 @@ def test_rca_documents_from_reviews(tmp_path):
     assert "**−₹150**" in md                                                 # week net reconciles across both sources
     paths = rca.write(tmp_path, new, base / "acc" / "2026-11-27")
     assert (base / "acc" / "2026-11-27" / "RCA.md").exists() and paths["weekly"].endswith("2026-W48.md")
+
+
+def test_premarket_shadow_selection_is_point_in_time_shadow_only_and_judged_against_random(tmp_path):
+    """Operator request 2026-11-30. Selection uses only data before the day, is recorded once before the open (after
+    09:15 it is marked late and excluded), never reaches trading code, and is compared with the rest AND a random pick."""
+    import json, re
+    from datetime import datetime
+    from pathlib import Path
+    import pandas as pd
+    from nseql.screening import integrity as I, premarket as PM
+    from tests.screening.test_integrity import _account
+    exp = tmp_path / "exp"
+    acc = _account(exp / "screening" / "live_p_v14", 21, {"rules_version": "1.4"})
+    syms = json.loads((acc / "live.json").read_text())["symbols"]
+    # daily history: 30 synthetic sessions per stock in a daily dataset
+    from nseql.data.store import DatasetWriter
+    from nseql.instruments.models import Instrument, Kind
+    w = DatasetWriter(tmp_path / "data", "angel_daily", description="t", source="t", licence="t", synthetic=True)
+    days = pd.bdate_range("2026-10-01", periods=30)
+    for i, s in enumerate(syms):
+        px = [100 * (1 + 0.002 * (i - 2)) ** k for k in range(30)]
+        w.write_bars(s, "1d", pd.DataFrame({"ts": days + pd.Timedelta(hours=15, minutes=30), "open": px, "high": [p * 1.01 for p in px],
+                                            "low": [p * 0.99 for p in px], "close": px, "volume": [1000 + 10 * k for k in range(30)]}))
+        w.add_instrument(Instrument(s, Kind.EQ))
+    w.finish()
+    day = "2026-11-18"
+    rec = PM.select(exp, tmp_path / "data", acc, syms, day, now=datetime(2026, 11, 18, 9, 5))
+    assert not rec["late"] and len(rec["selected"]) == min(PM.K, len(syms)) and len(rec["placebo"]) == len(rec["selected"])
+    assert rec["selected"][0] == max(rec["inputs"], key=lambda r: r["score"])["symbol"]
+    assert all(r["last_session"] < day for r in rec["inputs"])                     # only sessions before the day
+    again = PM.select(exp, tmp_path / "data", acc, syms, day, now=datetime(2026, 11, 18, 11, 0))
+    assert again["decided_at"] == rec["decided_at"]                                 # one decision per day, never overwritten
+    late = PM.select(exp, tmp_path / "data", acc, syms, "2026-11-17", now=datetime(2026, 11, 17, 9, 40))
+    assert late["late"]                                                             # after the open: not evidence
+    ev = PM.evaluate_day(exp, acc, day)
+    assert ev is not None and ev["selected_move"] is not None and ev["placebo_move"] is not None
+    sm = PM.summary(exp)
+    assert sm["late_excluded"] == 0 and sm["selected_vs_others"]["sessions"] <= 1   # one session: no reading
+    base = Path(I.__file__).parent
+    for f in I.TRADING_SOURCES:                                                     # shadow only: trading never imports it
+        assert not re.search(r"premarket", (base / f).read_text()), f

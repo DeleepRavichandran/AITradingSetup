@@ -625,7 +625,10 @@ describe("VEGA: Mission Control, radar, dossier, portfolio and evidence integrit
     // research desk: discovered methodology with its source and status; rule as stated, interpretation labelled
     await page.getByTestId("desk-cards").getByText("Trading rules and excess returns: evidence from Turkey").waitFor();
     await page.getByTestId("desk-cards").getByText(/interpreted: exit/).first().waitFor();
-    await page.getByTestId("desk-cards").getByText("tested on synthetic data only").first().waitFor();               // hypothetical forward test, not account results
+    await page.getByTestId("desk-cards").getByText("tested on synthetic data only").first().waitFor();
+    // pre-market shadow selection: today's list, the random pick, and how many on-time sessions exist so far
+    await page.getByTestId("premarket").getByText(V.premarket.latest.selected.join(", ")).waitFor();
+    await page.getByTestId("premarket").getByText(`${V.premarket.sessions_evaluated} of ${V.premarket.min_sessions} needed`).waitFor();               // hypothetical forward test, not account results
     assert.equal(await page.getByTestId("research-questions").locator(":scope > li").count(), Math.min(8, V.brain.research_questions.length));
     assert.equal(await page.getByTestId("recommendations").locator("li").count(), V.brain.recommendations.length);
     assert.equal(await page.getByTestId("recommendations").getByText(/: switch/).count(), 0);

@@ -21,6 +21,8 @@ def main(argv: list[str] | None = None) -> int:
     r = sub.add_parser("research", help="run the autonomous research loop")
     r.add_argument("--iterations", type=int, default=3); r.add_argument("--max-backtests", type=int, default=300)
     r.add_argument("--dataset", default="synthetic_v1"); r.add_argument("--seed", type=int, default=0)
+    pm = sub.add_parser("premarket", help="pre-market shadow selection for a day (a shadow: trading is unchanged)")
+    pm.add_argument("--day", default=None); pm.add_argument("--evaluate", action="store_true", help="evaluate a finished session")
     rc = sub.add_parser("rca", help="write the RCA documents (daily RCA.md and the week's RCA) from stored reviews")
     rc.add_argument("--day", required=True, help="any day of the week, YYYY-MM-DD")
     rd = sub.add_parser("research-desk", help="Head of Desk: discover published methodologies, verify and research them (outside market hours)")
@@ -146,6 +148,24 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"  {t['entry_ts'][:10]} -> {t['exit_ts'][:10]}  {t['symbol']:<22} qty {t['qty']:>6}  {t['entry_price']:>10.2f} -> {t['exit_price']:>10.2f}"
                       f"  net {t['net']:>12,.2f}  ({t['exit_reason']})")
         print(f"artefacts: {path}")
+    elif a.cmd == "premarket":
+        import json as _j
+        from datetime import date as _d
+        from nseql.screening import integrity as I
+        from nseql.screening import premarket as PM
+        from nseql.screening.daily_review import live_accounts
+        from nseql.screening.evidence_guard import GuardedLedger
+        accs = live_accounts(s.experiments_dir)
+        if not accs:
+            print("no live paper account yet"); return 2
+        acc = accs[-1]
+        day = a.day or _d.today().isoformat()
+        if a.evaluate:
+            print(_j.dumps(PM.evaluate_day(s.experiments_dir, acc, day), indent=1)); return 0
+        syms = [x for x in _j.loads((acc / "live.json").read_text()).get("symbols", []) if not x.replace(" ", "").upper().startswith("NIFTY")]
+        rec = PM.select(s.experiments_dir, s.data_dir, acc, syms, day, ledger=GuardedLedger(I.Ledger(s.experiments_dir), "research"))
+        print(_j.dumps({k: rec[k] for k in ("day", "decided_at", "late", "selected", "placebo", "note")}, indent=1))
+        return 0
     elif a.cmd == "rca":
         import json as _j
         from nseql.screening import rca_doc as rca

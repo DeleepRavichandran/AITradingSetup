@@ -708,7 +708,7 @@ def bias_audit(ev: dict, ledger_ok: dict, approvals: list[dict], research: dict 
         "no timing columns in this ledger" if not la.get("checked") else
         f"{la['early_fills']} early fill(s), {la['catch_up_orders']} buy(s) decided on catch-up minutes; {la['late_bars_excluded']} late bar(s) excluded")
     base = Path(__file__).resolve().parent
-    leaks = [f for f in TRADING_SOURCES if (base / f).exists() and re.search(r"opportunities|research_db|signal_outcomes|screening\.integrity|import integrity|benchmarks",
+    leaks = [f for f in TRADING_SOURCES if (base / f).exists() and re.search(r"opportunities|research_db|signal_outcomes|screening\.integrity|import integrity|benchmarks|premarket",
                                                                              (base / f).read_text())]
     add("Hindsight", "outcomes known only later leak into decisions",
         "rejected and missed opportunities are scored only in a separate research store that no trading module reads",
