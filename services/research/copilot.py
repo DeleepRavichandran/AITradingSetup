@@ -19,6 +19,8 @@ CONFIG_ID = re.compile(r"\b[0-9a-f]{16}\b")
 HYP_ID = re.compile(r"\bh[0-9a-z]{6,}\b")
 
 SUPPORTED = [
+    ("macro", "What are US Treasury yields and the rupee's ECB reference rate now?"),
+    ("cause", "Why is the market (or a stock) falling or rising today?"),
     ("market", "What changed in the market?"),
     ("news", "What is in the news for my stocks?"),
     ("strongest", "Which strategies have the strongest validated evidence?"),
@@ -34,6 +36,8 @@ SUPPORTED = [
 
 ROUTES = [
     ("why_rejected", r"\bwhy\b.*\b(reject|refus|defer|gat|fail)"),
+    ("cause", r"\bwhy\b.*\b(fall|falling|fell|rise|rising|rose|up|down|mov|drop|rall|crash|jump)"),
+    ("macro", r"\b(yields?|treasury|interest rates?|bond|ecb|euro|rupee|inr|usd|exchange rate|macro|reference rate)\b"),
     ("stale", r"\b(stale|fresh|delay|feed|data source|live data)\b"),
     ("incomplete", r"\b(incomplete|missing|not (yet )?(built|implemented)|modules?|blocked|unverified)\b"),
     ("loss", r"\b(loss|lost|losing|drawdown|p ?& ?l|pnl|down today)\b"),
@@ -296,3 +300,63 @@ def _market(q, ctx):
             + ("Biggest falls: " + ", ".join(f"{s} {r:+.2f}%" for s, r in dn) + ". " if dn else "")
             + "This covers only the watched symbols; I did not read news, indices outside the watchlist, or live exchange data.")
     return _ans(text, [{"label": "Market Intelligence", "href": "/market", "kind": "page"}], ["screening event log"], ["news", "exchange-wide data"], "market")
+
+
+# ---------------------------------------------------------------------------------------------- evidence warehouse
+MACRO_SERIES = (("INR/EUR", "ECB reference rate"), ("USD/EUR", "ECB reference rate"), ("UST 2 Yr", "par yield"),
+                ("UST 10 Yr", "par yield"))
+
+
+def _claim(kind: str, text: str, **kw) -> dict:
+    """kind: observed fact | calculation | research finding | interpretation | hypothesis | missing | contradiction"""
+    return {"claim_type": kind, "text": text, **kw}
+
+
+def _macro(q, ctx):
+    ev = ctx.evidence() if hasattr(ctx, "evidence") else None
+    if ev is None:
+        return _ans("Insufficient evidence: the evidence warehouse is not available.", [], [], ["evidence warehouse"], "macro")
+    from datetime import datetime, timezone
+    now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    claims, read, missing = [], ["evidence warehouse (observations as known now)"], []
+    for entity, metric in MACRO_SERIES:
+        rows = [r for r in ev.as_of(entity, metric, now) if r["value"] is not None]
+        if not rows:
+            missing.append(f"{entity} {metric}")
+            claims.append(_claim("missing", f"{entity} {metric}: insufficient evidence (no authorized source has ingested it)."))
+            continue
+        last = rows[-1]
+        claims.append(_claim("observed fact", f"{entity} {metric} = {last['value']:g} {last['unit']} for {last['period_end']}",
+                             source=last["source_id"], source_url=last["source_url"], published_at=last["published_at"],
+                             known_as_of=last["known_at"], freshness=last["expected_freshness"], limitations=last["limitations"],
+                             observation_id=last["obs_id"]))
+        if len(rows) >= 2:
+            first = rows[max(0, len(rows) - 21)]
+            claims.append(_claim("calculation", f"{entity}: {last['value'] - first['value']:+.4g} {last['unit']} since {first['period_end']} "
+                                 f"({len(rows) - max(0, len(rows) - 21) - 1} observations)", inputs=[first["obs_id"], last["obs_id"]]))
+        others = ev.db.execute("SELECT source_id, value FROM observations WHERE entity=? AND metric=? AND period_end=? AND source_id<>? "
+                               "AND value IS NOT NULL", (entity, metric, last["period_end"], last["source_id"])).fetchall()
+        for o in others:
+            if abs(o[1] - last["value"]) > 1e-9 * max(1, abs(last["value"])):
+                claims.append(_claim("contradiction", f"{o[0]} reports {o[1]:g} for the same date; {last['source_id']} reports {last['value']:g}.",
+                                     sources=[o[0], last["source_id"]]))
+    text = "\n".join(c["text"] for c in claims)
+    if missing and len(missing) == len(MACRO_SERIES):
+        text = "Insufficient evidence: none of these series has been ingested. An operator authorizes sources with `nseql evidence-authorize`."
+    out = _ans(text, [{"label": c["text"], "href": f"/data?obs={c['observation_id']}", "kind": "observation"} for c in claims
+                      if c.get("observation_id")], read, ["any intraday or executable quote", "Indian rates (RBI DBIE is manual import)"],
+               "macro")
+    out["claims"] = claims
+    out["interpretation"] = None          # no AI interpretation is offered for these numbers
+    return out
+
+
+def _cause(q, ctx):
+    base = _market(q, ctx)
+    base["intent"] = "cause"
+    base["answer"] = ("The cause is not established. I can show what moved and what was published, but a move that follows a "
+                      "headline is not shown to be caused by it, and no event study has linked them.\n\n" + base["answer"])
+    base["claims"] = [_claim("missing", "Cause of the move: insufficient evidence."),
+                      _claim("observed fact", "What moved (from the lab's own candles), below.")]
+    base["grounding"]["did_not_read"] = list(base["grounding"].get("did_not_read", [])) + ["causal event study (not run)"]
+    return base

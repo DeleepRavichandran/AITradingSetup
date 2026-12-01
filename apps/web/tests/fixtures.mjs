@@ -4,6 +4,8 @@
    validation phase on synthetic labs (tests/screening helpers). */
 import { readFileSync } from "node:fs";
 const VEGA = JSON.parse(readFileSync(new URL("./vega-fixture.json", import.meta.url), "utf8"));
+// evidence-fixture.json: the REAL evidence store after `evidence-sync` on 2026-12-01 (ECB and US Treasury answers), via health()
+const EVID = JSON.parse(readFileSync(new URL("./evidence-fixture.json", import.meta.url), "utf8"));
 export const SOURCE = { kind: "synthetic_replay", label: "Synthetic replay (made-up prices)", live: false, verified: false, synthetic: true,
   delay_seconds: null, freshness_seconds: null, stale: false, market_open: false, detail: "replayed from stored synthetic 1-minute bars" };
 export function fixtures(state) {
@@ -111,6 +113,13 @@ export function fixtures(state) {
       symbols: [], themes: ["rbi"] }], status: {} }),
     "/runs": () => [{ run_id: "R1", strategy: "sma_cross", dataset: "synthetic_v1", path: "x", created_at: "2026-11-20T10:00:00", metrics: { trades: 1, net_profit: 120, sharpe: 0.4, max_drawdown: -0.01, total_return: 0.0012 } }],
     "/strategies": () => ({ library: [{ name: "sma_cross", family: "trend", intervals: ["1d"], hypothesis: "Trend persists", default_params: { fast: 10, slow: 50 } }], generated: [] }),
+    "/evidence/sources": () => ({ sources: EVID.sources, note: "Only operator-authorized sources are fetched." }),
+    "/evidence/series": () => ({ series: EVID.series }),
+    // 30 Nov as it would read with this code: 108 refused candles in 19 stocks is what the rule refuses when run over the
+    // REAL stored 30 Nov candles; no raw answers or reconciliation existed that day, so those are empty (not invented)
+    "/data/integrity": () => ({ started: true, day: "2026-11-30", raw_payloads: { answers: 0, refused: 0, last: null },
+      quarantine: [{ reason: "suspect: volume 7,304,848 is 123x this stock's usual minute and the price is -2.9% from the last good minute", candles: 108, first: "2026-11-30T15:21:00", last: "2026-11-30T15:30:00", symbols: 19 }],
+      discrepancies: [] }),
     "/datasets": () => [{ dataset_id: "synthetic_v1", synthetic: true, source: "fixture", licence: "n/a", instruments: 3, intervals: ["1d"], content_hash: "abc123def4567890", kinds: { EQ: 3 }, range: {} }],
     "/runs/R1": () => ({ artefacts: ["summary.json", "trades.parquet"], summary: { status: "done", dataset: { id: "synthetic_v1", synthetic: true, content_hash: "abc123def4567890abc123def4567890" },
       interval: "1d", cost_multiplier: 1, flags: ["SYNTHETIC data"], structure_warnings: [], error: null,

@@ -1592,6 +1592,7 @@ def create_app() -> FastAPI:
         readiness = staticmethod(_readiness)
         brain_status = staticmethod(_brain_status)
         features = staticmethod(lambda: FEATURES)
+        evidence = staticmethod(lambda: _evidence())
 
     @api.get("/copilot/ask")
     def copilot_ask(q: str, page: str = ""):

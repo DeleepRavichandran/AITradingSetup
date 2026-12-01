@@ -21,6 +21,7 @@ export default function Data() {
         ...(q.data.issues || []).filter((x: any) => x.severity === "error").slice(0, 8).map((x: any) => ({ issue: `${x.symbol}: ${x.check} (${x.count}) ${x.detail || ""}`, affects: `backtests and research on ${id} (${x.symbol})`, tone: "crit" as const })),
         ...(q.data.issues || []).filter((x: any) => x.severity === "warning").slice(0, 6).map((x: any) => ({ issue: `${x.symbol}: ${x.check} (${x.count})`, affects: `${x.symbol} results on ${id}` })),
       ]} />}
+      <Observatory />
       <Card title="Datasets"><DataTable onRow={(r) => setPick(r.dataset_id)} selected={(r) => r.dataset_id === id} maxHeight={220} cols={[
         { key: "dataset_id", label: "id" }, { key: "synthetic", label: "kind", f: (r) => <Badge s={r.synthetic ? "synthetic" : "real"} tone={r.synthetic ? "warn" : "good"} /> },
         { key: "source" }, { key: "licence" }, { key: "instruments", r: true }, { key: "intervals", f: (r) => r.intervals.join(", ") },
@@ -63,5 +64,52 @@ export default function Data() {
         <p>{ev.data?.count ?? 0} events stored. {ev.data?.note}. Queries are always “as of” a timestamp, so a headline cannot be read before it was published.</p>
       </Card></div>
     </Page>
+  );
+}
+
+function Observatory() {
+  const src = useApi<any>("/evidence/sources", 60000);
+  const ser = useApi<any>("/evidence/series", 60000);
+  const integ = useApi<any>("/data/integrity", 60000);
+  const rows = src.data?.sources || [];
+  const authorized = rows.filter((r: any) => r.authorized).length;
+  const failing = rows.filter((r: any) => r.last_attempt && r.last_attempt.status !== "ok").length;
+  const q = integ.data?.quarantine || [];
+  return (
+    <section data-testid="observatory" style={{ marginBottom: 14 }}>
+      <div className="stats" style={{ marginBottom: 14 }}>
+        <Stat k="Evidence sources" v={rows.length || "—"} h={`${authorized} authorized for automated access`} />
+        <Stat k="Series stored" v={ser.data?.series?.length ?? "—"} h={`${num((ser.data?.series || []).reduce((a: number, r: any) => a + r.observations, 0), 0)} observations`} />
+        <Stat k="Sources failing" v={failing} tone={failing ? "down" : undefined} h="last attempt not ok" />
+        <Stat k="Candles refused today" v={num(q.reduce((a: number, r: any) => a + r.candles, 0), 0)} h={integ.data?.started ? `live account, ${integ.data.day}` : "no live account"} />
+      </div>
+      <Card title="Evidence sources" right={<span className="dim">Only operator-authorized sources are fetched. Every number links to its stored source document.</span>}>
+        <DataTable wrap maxHeight={330} cols={[
+          { key: "name", label: "source", f: (r: any) => <span><b>{r.name}</b><br /><span className="dim">{r.owner}</span></span> },
+          { key: "authorized", label: "access", f: (r: any) => <span><Badge s={r.authorized ? "authorized" : "not authorized"} tone={r.authorized ? "good" : "warn"} /><br /><span className="dim">{r.access}</span></span> },
+          { key: "last_attempt", label: "last attempt", f: (r: any) => r.last_attempt ? <span><Badge s={r.last_attempt.status} tone={r.last_attempt.status === "ok" ? "good" : "crit"} /> <span className="dim">{String(r.last_attempt.finished_at).replace("T", " ").slice(0, 16)} UTC</span></span> : <span className="dim">never</span> },
+          { key: "observations", label: "observations", r: true, f: (r: any) => num(r.observations, 0) },
+          { key: "coverage_to", label: "covers", f: (r: any) => r.coverage_from ? `${r.coverage_from} → ${r.coverage_to}` : "—" },
+          { key: "licence", label: "licence and limits", f: (r: any) => <span className="dim">{r.licence}{r.notes ? ` — ${r.notes}` : ""}</span> },
+        ]} rows={rows} empty="No sources registered." />
+      </Card>
+      <div className="grid g2" style={{ marginTop: 14 }}>
+        <Card title="Market-data integrity (live account)">
+          {!integ.data?.started ? <div className="empty">No live account is open.</div> : <>
+            <KV items={[["provider answers kept today", `${num(integ.data.raw_payloads.answers, 0)} (${num(integ.data.raw_payloads.refused, 0)} refused by the provider)`],
+              ["discrepancies vs a reference", `${integ.data.discrepancies.length}`]]} />
+            <DataTable wrap maxHeight={200} cols={[{ key: "reason", label: "refused candles: reason" }, { key: "candles", r: true }, { key: "symbols", r: true },
+              { key: "first", label: "between", f: (r: any) => `${String(r.first).slice(11, 16)}–${String(r.last).slice(11, 16)}` }]} rows={q} empty="No candles refused today." />
+            {integ.data.discrepancies.length > 0 && <DataTable wrap maxHeight={200} cols={[{ key: "symbol" }, { key: "field" }, { key: "ours", r: true }, { key: "theirs", r: true },
+              { key: "rel_diff", label: "diff", r: true, f: (r: any) => r.rel_diff == null ? "—" : `${(r.rel_diff * 100).toFixed(2)}%` },
+              { key: "independent", label: "reference", f: (r: any) => r.independent ? "independent" : "same provider" }]} rows={integ.data.discrepancies} />}
+          </>}
+        </Card>
+        <Card title="Stored series (point in time)">
+          <DataTable wrap maxHeight={300} cols={[{ key: "entity" }, { key: "metric" }, { key: "observations", r: true },
+            { key: "to", label: "latest period", f: (r: any) => r.to }, { key: "source" }]} rows={ser.data?.series} empty="No series yet. An operator authorizes a source, then `nseql evidence-sync`." />
+        </Card>
+      </div>
+    </section>
   );
 }

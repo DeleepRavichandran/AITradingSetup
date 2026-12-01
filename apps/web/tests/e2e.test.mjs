@@ -256,6 +256,19 @@ describe("Accessibility and layout", () => {
     await s.ctx.close();
   });
 
+  test("Data Observatory: evidence sources with authorization and health, refused candles, stored series", async () => {
+    const { page, ctx, errors } = await open("/data");
+    const o = page.getByTestId("observatory");
+    await o.getByText("ECB euro foreign exchange reference rates").waitFor();
+    await o.getByText("US Treasury daily par yield curve rates").waitFor();
+    await o.getByText("NSE corporate announcements, results, actions, bulk deals").waitFor();
+    await o.getByText("suspect: volume 7,304,848 is 123x", { exact: false }).waitFor();
+    await o.getByText("UST 10 Yr").first().waitFor();
+    assert.ok((await o.getByText("not authorized").count()) >= 8);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+
   test("My trading speaks plainly: status light, money, holdings and trades as sentences", async () => {
     const { page, ctx, errors } = await open("/today");
     await page.getByTestId("bot-light").getByText("Bot is working").waitFor();

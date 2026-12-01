@@ -173,3 +173,42 @@ def test_new_intelligence_cannot_reach_trading_code():
     pat = re.compile(r"nseql\.data\.evidence|nseql\.data\.connectors|agents\.fundamental|reconcile|nseql\.notify")
     hits = {f: pat.findall((base / f).read_text()) for f in I.TRADING_SOURCES if (base / f).exists()}
     assert len(hits) == len(I.TRADING_SOURCES) and not any(hits.values()), hits
+
+
+class Ctx:
+    def __init__(self, ev):
+        self._ev = ev
+
+    def evidence(self):
+        return self._ev
+
+    sch = staticmethod(lambda: None)
+
+
+def test_ask_vega_answers_macro_with_sources_flags_contradictions_and_admits_missing_evidence(store):
+    from nseql.research import copilot
+    assert copilot.answer("What are the US treasury yields now?", Ctx(store))["answer"].startswith("Insufficient evidence")
+    d = doc(store)
+    for day, v in (("2026-11-27", 4.94), ("2026-11-30", 4.93)):
+        store.add_observation(source_id="ust_yields", entity="UST 10 Yr", metric="par yield", value=v, unit="percent", period_end=day,
+                              doc_id=store.add_document("ust_yields", "https://home.treasury.gov/x", day.encode()),
+                              published_at=f"{day}T23:00:00Z", seen_at=f"{day}T23:30:00Z", expected_freshness="1 US business day")
+    store.add_observation(source_id="test_src", entity="UST 10 Yr", metric="par yield", value=4.99, unit="percent", period_end="2026-11-30",
+                          doc_id=d, published_at="2026-11-30T23:00:00Z", seen_at="2026-11-30T23:40:00Z")
+    out = copilot.answer("What are US treasury yields now?", Ctx(store))
+    kinds = [c["claim_type"] for c in out["claims"]]
+    fact = next(c for c in out["claims"] if c["claim_type"] == "observed fact")
+    assert {"observed fact", "calculation", "contradiction", "missing"} <= set(kinds)
+    assert fact["published_at"] and fact["known_as_of"] and fact["source"] and fact["limitations"] is not None
+    assert any("4.99" in c["text"] for c in out["claims"] if c["claim_type"] == "contradiction")
+    assert out["interpretation"] is None
+
+
+def test_ask_vega_does_not_invent_a_cause_and_cannot_change_anything():
+    from nseql.research import copilot
+    import inspect
+    out = copilot.answer("Why is NIFTY falling today?", Ctx(None))
+    assert out["intent"] == "cause" and out["answer"].startswith("The cause is not established")
+    src = inspect.getsource(copilot)
+    for forbidden in ("INSERT", "UPDATE ", "DELETE", ".authorize(", "place_order", "submit(", "kill", "LIVE_TRADING", "approve("):
+        assert forbidden not in src, forbidden
