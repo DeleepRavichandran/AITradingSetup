@@ -43,7 +43,8 @@ if ($text -match "(?m)^\s*NSEQL_VIEWER_TOKEN\s*=\s*(\S{24,})\s*$") {
 
 # 3. daily self-update
 $action = New-ScheduledTaskAction -Execute "powershell.exe" -Argument "-ExecutionPolicy Bypass -WindowStyle Hidden -File `"$(Join-Path $PSScriptRoot 'daily_update.ps1')`""
-$trigger = New-ScheduledTaskTrigger -Weekly -DaysOfWeek Monday, Tuesday, Wednesday, Thursday, Friday -At "16:10"
+$trigger = @((New-ScheduledTaskTrigger -Weekly -DaysOfWeek Monday, Tuesday, Wednesday, Thursday, Friday -At "16:10"),
+             (New-ScheduledTaskTrigger -Weekly -DaysOfWeek Monday, Tuesday, Wednesday, Thursday, Friday -At "19:30"))   # retry
 $settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable -ExecutionTimeLimit (New-TimeSpan -Hours 2)
 Register-ScheduledTask -TaskName "NSE AI Quant Lab daily update" -Action $action -Trigger $trigger -Settings $settings `
     -Description "Updates the lab to the latest tested version after market close and restarts it (rolls back if unhealthy). Paper trading only." -Force | Out-Null

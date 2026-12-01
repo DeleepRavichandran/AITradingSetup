@@ -15,6 +15,35 @@ New-Item -ItemType Directory -Force -Path $logs | Out-Null
 $log = Join-Path $logs "update.log"
 function Log($m) { "$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss') $m" | Out-File -FilePath $log -Append -Encoding utf8 }
 Set-Location $repo
+# 2026-11-30: the update stalled silently after "waiting for the daily review" (most likely git waiting on an invisible
+# credential prompt in the hidden scheduled task). Git may never prompt here, every network step has a time limit, and
+# every step is logged so a stall can be located.
+$env:GIT_TERMINAL_PROMPT = "0"
+$env:GCM_INTERACTIVE = "never"
+$env:GIT_ASKPASS = "echo"
+function Git-Timed([string[]]$GitArgs, [int]$Seconds = 120) {
+    $out = Join-Path $logs "git_out.txt"; $err = Join-Path $logs "git_err.txt"
+    $p = Start-Process -FilePath "git" -ArgumentList $GitArgs -NoNewWindow -PassThru -RedirectStandardOutput $out -RedirectStandardError $err
+    $null = $p.Handle                    # PowerShell 5.1: without this, ExitCode can come back empty after WaitForExit
+    if (-not $p.WaitForExit($Seconds * 1000)) {
+        Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
+        Log "git $($GitArgs -join ' ') did not finish within $Seconds s (stopped)"
+        return 124
+    }
+    Get-Content $out, $err -ErrorAction SilentlyContinue | Out-File -FilePath $log -Append -Encoding utf8
+    return $p.ExitCode
+}
+
+# Self-healing schedule: a second attempt at 19:30 catches a failed 16:10 run (idempotent; "up to date" exits at once).
+try {
+    $t = Get-ScheduledTask -TaskName "NSE AI Quant Lab daily update" -ErrorAction Stop
+    if (-not ($t.Triggers | Where-Object { $_.StartBoundary -match "T19:30" })) {
+        $days = "Monday", "Tuesday", "Wednesday", "Thursday", "Friday"
+        $t.Triggers = @((New-ScheduledTaskTrigger -Weekly -DaysOfWeek $days -At "16:10"), (New-ScheduledTaskTrigger -Weekly -DaysOfWeek $days -At "19:30"))
+        $t | Set-ScheduledTask | Out-Null
+        Log "schedule: added a second daily attempt at 19:30"
+    }
+} catch { Log "schedule: could not check the scheduled task ($($_.Exception.Message))" }
 
 $now = Get-Date
 $mins = $now.Hour * 60 + $now.Minute
@@ -46,17 +75,20 @@ function Build {
 }
 
 # 1. let the evening review finish (it runs as its own process after 15:30)
-for ($k = 0; $k -lt 60; $k++) {
+# At most 20 minutes: a backlog of old reviews (seen 2026-11-30) must not block the update; an interrupted review is queued again.
+for ($k = 0; $k -lt 20; $k++) {
     $busy = Get-CimInstance Win32_Process -Filter "Name='python.exe'" | Where-Object { $_.CommandLine -match 'daily-review' }
     if (-not $busy) { break }
-    if ($k -eq 0) { Log "waiting for the daily review to finish" }
+    if ($k -eq 0) { Log "waiting for the daily review to finish (at most 20 min)" }
     Start-Sleep -Seconds 60
 }
+Log "checking GitHub for a new version"
 
 # 2. anything new?
 $branch = (git rev-parse --abbrev-ref HEAD).Trim()
 $before = (git rev-parse HEAD).Trim()
-git fetch origin $branch 2>&1 | Out-File -FilePath $log -Append -Encoding utf8
+$rc = Git-Timed @("fetch", "origin", $branch) 180
+if ($rc -ne 0) { Log "NOT updated: could not fetch from GitHub (exit $rc); will try again at the next scheduled run"; if (-not (Healthy)) { Start-Lab }; exit 1 }
 $target = (git rev-parse "origin/$branch").Trim()
 if ($target -eq $before) {
     Log "up to date on $branch ($($before.Substring(0,7)))"
@@ -70,6 +102,7 @@ Log "updating $branch $($before.Substring(0,7)) -> $($target.Substring(0,7))"
 Stop-Lab
 git merge --ff-only "origin/$branch" 2>&1 | Out-File -FilePath $log -Append -Encoding utf8
 if ($LASTEXITCODE -ne 0) { Log "NOT updated: cannot fast-forward; restarting the current version"; Start-Lab; exit 1 }
+Log "building (python packages and dashboard)"
 $built = Build
 Start-Lab
 if ($built -and (Healthy)) { Log "updated and healthy at $($target.Substring(0,7))"; exit 0 }
