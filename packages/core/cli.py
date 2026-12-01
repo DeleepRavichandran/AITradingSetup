@@ -25,6 +25,10 @@ def main(argv: list[str] | None = None) -> int:
     pm.add_argument("--day", default=None); pm.add_argument("--evaluate", action="store_true", help="evaluate a finished session")
     rc = sub.add_parser("rca", help="write the RCA documents (daily RCA.md and the week's RCA) from stored reviews")
     rc.add_argument("--day", required=True, help="any day of the week, YYYY-MM-DD")
+    ev = sub.add_parser("evidence-sync", help="ingest every OPERATOR-AUTHORIZED evidence source (ECB, US Treasury, ...)")
+    ea = sub.add_parser("evidence-authorize", help="operator: allow or stop automated access to one evidence source")
+    ea.add_argument("source"); ea.add_argument("--operator", required=True); ea.add_argument("--revoke", action="store_true")
+    sub.add_parser("evidence-sources", help="list evidence sources, authorization and health")
     rd = sub.add_parser("research-desk", help="Head of Desk: discover published methodologies, verify and research them (outside market hours)")
     rd.add_argument("--max-tasks", type=int, default=10); rd.add_argument("--dataset", default="synthetic_v1")
     rd.add_argument("--retry-failed", action="store_true")
@@ -166,6 +170,22 @@ def main(argv: list[str] | None = None) -> int:
         rec = PM.select(s.experiments_dir, s.data_dir, acc, syms, day, ledger=GuardedLedger(I.Ledger(s.experiments_dir), "research"))
         print(_j.dumps({k: rec[k] for k in ("day", "decided_at", "late", "selected", "placebo", "note")}, indent=1))
         return 0
+    elif a.cmd in ("evidence-sync", "evidence-authorize", "evidence-sources"):
+        from nseql.data import connectors as C
+        from nseql.data.evidence import EvidenceStore
+        st = EvidenceStore(s.data_dir / "evidence.sqlite")
+        C.register_all(st)
+        if a.cmd == "evidence-authorize":
+            st.authorize(a.source, not a.revoke, operator=a.operator)
+            print(f"{a.source}: {'not ' if a.revoke else ''}authorized for automated access (by {a.operator})")
+        elif a.cmd == "evidence-sync":
+            for r in C.sync_authorized(st):
+                print(json.dumps(r))
+        else:
+            for h in st.health():
+                la = h["last_attempt"] or {}
+                print(f"{h['source_id']:<12} {'AUTHORIZED' if h['authorized'] else 'not authorized':<15} {h['access']:<45} "
+                      f"obs {h['observations']:>6}  last {la.get('status', '-')} {la.get('finished_at', '')}")
     elif a.cmd == "rca":
         import json as _j
         from nseql.screening import rca_doc as rca

@@ -2743,6 +2743,81 @@ def create_app() -> FastAPI:
     if os.environ.get("NSEQL_LIVE_SCREENING", "").lower() == "angelone":
         threading.Thread(target=_reconcile_loop, name="reconcile", daemon=True).start()
 
+    def _evidence():
+        from nseql.data import connectors as C
+        from nseql.data.evidence import EvidenceStore
+        if "evidence" not in screening:
+            ev = EvidenceStore(st.data_dir / "evidence.sqlite")
+            C.register_all(ev)
+            screening["evidence"] = ev
+        return screening["evidence"]
+
+    @api.get("/evidence/sources")
+    def evidence_sources():
+        """Data Observatory: every registered source with its authorization, licence, access route and ingestion health."""
+        return clean({"sources": _evidence().health(),
+                      "note": "Only operator-authorized sources are fetched (nseql evidence-authorize). Read-only view."})
+
+    @api.get("/evidence/observations")
+    def evidence_observations(entity: str, metric: str, as_of: str = "", research: bool = True, limit: int = 200):
+        ts = as_of or datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%SZ")
+        return clean({"entity": entity, "metric": metric, "as_of": ts, "research_only": research,
+                      "rows": _evidence().as_of(entity, metric, ts, research=research, limit=min(limit, 2000))})
+
+    @api.get("/evidence/series")
+    def evidence_series():
+        rows = _evidence().db.execute("SELECT source_id, entity, metric, unit, COUNT(*), MIN(period_end), MAX(period_end), MAX(first_seen_at) "
+                                      "FROM observations GROUP BY source_id, entity, metric ORDER BY source_id, entity").fetchall()
+        return clean({"series": [dict(zip(("source", "entity", "metric", "unit", "observations", "from", "to", "last_seen"), r)) for r in rows]})
+
+    @api.get("/evidence/lineage/{obs_id}")
+    def evidence_lineage(obs_id: int):
+        try:
+            return clean(_evidence().lineage(obs_id))
+        except Exception:
+            raise HTTPException(404, "unknown observation")
+
+    @api.get("/data/integrity")
+    def data_integrity(day: str = ""):
+        """Market-data integrity of the live account: quarantined candles by reason, discrepancies, raw provider answers."""
+        sch = _screening_open()
+        if sch is None:
+            return {"started": False}
+        db = sch.store.reader()
+        d = day or datetime.now(views.IST).strftime("%Y-%m-%d")
+        q = db.execute("SELECT reason, COUNT(*), MIN(ts), MAX(ts), COUNT(DISTINCT symbol) FROM event_quarantine WHERE ts >= ? AND ts < ? "
+                       "GROUP BY reason ORDER BY COUNT(*) DESC", (d, d + "T99")).fetchall()
+        try:
+            disc = db.execute("SELECT symbol, field, ours, theirs, rel_diff, source, independent, note FROM discrepancies WHERE day = ? "
+                              "ORDER BY ABS(rel_diff) DESC LIMIT 200", (d,)).fetchall()
+            raw = db.execute("SELECT COUNT(*), SUM(status='error'), MAX(fetched_at) FROM raw_payloads WHERE fetched_at >= ?",
+                             (datetime.fromisoformat(d).timestamp() - 19800,)).fetchone()
+        except Exception:                           # an account opened before these tables existed (read-only connection)
+            disc, raw = [], (0, 0, None)
+        return clean({"started": True, "day": d,
+                      "quarantine": [dict(zip(("reason", "candles", "first", "last", "symbols"), r)) for r in q],
+                      "discrepancies": [dict(zip(("symbol", "field", "ours", "theirs", "rel_diff", "source", "independent", "note"), r)) for r in disc],
+                      "raw_payloads": {"answers": raw[0] or 0, "refused": int(raw[1] or 0), "last": raw[2]}})
+
+    def _evidence_loop():
+        """Ingest authorized evidence sources once a day OUTSIDE market hours (07:00-08:30 IST), never during the session."""
+        from nseql.data import connectors as C
+        while True:
+            try:
+                now = datetime.now(views.IST).replace(tzinfo=None)
+                mark = st.exp_dir / "evidence_sync" / f"{now:%Y-%m-%d}.json"
+                if "07:00" <= now.strftime("%H:%M") < "08:30" and not mark.exists():
+                    res = C.sync_authorized(_evidence())
+                    mark.parent.mkdir(parents=True, exist_ok=True)
+                    mark.write_text(json.dumps(res, indent=1), encoding="utf-8")
+                    print(f"[evidence] {res}", flush=True)
+            except Exception as e:                  # noqa: BLE001 - evidence ingestion never disturbs the lab
+                print(f"[evidence] error: {type(e).__name__}: {e}", flush=True)
+            time.sleep(300)
+
+    if os.environ.get("NSEQL_LIVE_SCREENING", "").lower() == "angelone":
+        threading.Thread(target=_evidence_loop, name="evidence", daemon=True).start()
+
     app.state.alert_view = _alert_view
     if st.notifier.channels["telegram"].configured and os.environ.get("NSEQL_LIVE_SCREENING", "").lower() == "angelone":
         threading.Thread(target=_alert_loop, name="telegram-alerts", daemon=True).start()
