@@ -199,6 +199,7 @@ class Executor:
 
     # ------------------------------------------------------------------ order submission
     gate_ctx: dict | None = None             # set by the scheduler each minute when rules.uncertainty_gates is on
+    suspended: dict | None = None            # config index -> reason; set from the failure-protocol ledger (never by research)
 
     def _gate_fail(self, i: int, d: dict, est: dict) -> str:
         """Failed mandatory gates for buy i at this minute ('' if none). Unknown gates do not block (as in gate_table)."""
@@ -229,6 +230,14 @@ class Executor:
             if not keep:
                 return out
             actionable, decisions = keep, {i: decisions[i] for i in keep}
+        sus = getattr(self, "suspended", None)
+        if sus:                                  # failure protocol, level 1: a suspended methodology opens nothing new;
+            stop = [i for i in actionable if decisions[i] == "BUY" and i in sus]          # its exits are untouched
+            out += [{"config": i, "side": "BUY", "decided": minute_em, "status": "rejected", "qty": 0,
+                     "reason": f"strategy suspended: {sus[i]}"} for i in stop]
+            if stop:
+                actionable = [i for i in actionable if i not in set(stop)]
+                decisions = {i: decisions[i] for i in actionable}
         eq = self.equity() if self.rules else 0
         close = e.fe.last_close
         buys = []

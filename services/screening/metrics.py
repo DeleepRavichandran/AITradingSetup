@@ -32,6 +32,7 @@ from pathlib import Path
 CATEGORIES = (  # (category, reason prefix) in priority order; recorded reasons only
     ("warm-up history", "warm-up history"),
     ("kill switch", "kill switch"),
+    ("strategy suspended (failure protocol)", ("strategy suspended",)),
     ("daily loss limit", "daily loss limit"),
     ("daily trade limit (needs approval)", ("daily trade limit",)),
     ("cash / position / exposure limits", ("not enough free cash", "max ", "symbol exposure", "gross exposure")),

@@ -2295,12 +2295,108 @@ def create_app() -> FastAPI:
         _ig["rep"] = (time.time(), rep)
         return rep
 
+    def _failure_inputs():
+        from nseql.screening import rca_doc
+        meta = screening.get("meta") or {}
+        if not meta.get("root"):
+            return None, None
+        acc = Path(meta["root"])
+        from nseql.screening import failure as F
+        sess = F._sessions(acc) if (acc / "screening.sqlite").exists() else []
+        dq = rca_doc.data_quality(acc, sess[-1]) if sess else None
+        return acc, ({**dq, "day": sess[-1]} if dq else None)
+
+    def _failure_enforce(rep: dict) -> list[str]:
+        """Failure protocol (failure.py): frozen conditions at three levels. Strategy -> that family's new entries are refused;
+        portfolio / system -> the kill switch (entries off, exits on). Only tightens; resuming is /failure/resume."""
+        from nseql.screening import failure as F
+        from nseql.screening import integrity as I
+        from nseql.screening.evidence_guard import GuardedLedger
+        acc, dq = _failure_inputs()
+        sch = screening.get("sch")
+        if acc is None or sch is None:
+            return []
+        fr = F.evaluate(acc, GuardedLedger(I.Ledger(st.exp_dir), "evaluation"), integrity_report=rep, data_quality=dq, apply=True)
+        F.apply_to_executor(sch.engine.x, sch.reg, fr)
+        out = []
+        for lvl, target, cond in fr["new_suspensions"]:
+            out.append(f"{lvl}:{target}:{cond}")
+            st.notify("risk", f"Failure protocol: {lvl} suspension of {target} ({cond}). New entries stopped; exits continue.")
+        if any(s_["level"] in ("portfolio", "system") for s_ in fr["suspended"]) and not st.kill.engaged:
+            s_ = next(x for x in fr["suspended"] if x["level"] in ("portfolio", "system"))
+            st.kill.engage(f"failure protocol {s_['level']} halt: {s_['condition']} ({s_['detail']})", datetime.now())
+        return out
+
+    _fx: dict = {}
+
+    @api.get("/failure")
+    def failure_report():
+        """Failure intelligence: a dossier per methodology (five questions), the frozen conditions at three levels, open
+        suspensions with their recovery checklist. Read-only (nothing is recorded by this request)."""
+        from nseql.screening import failure as F
+        from nseql.screening import integrity as I
+        hit = _fx.get("v")
+        if hit and time.time() - hit[0] < 60:
+            return hit[1]
+        acc, dq = _failure_inputs()
+        led = I.Ledger(st.exp_dir)
+        if acc is None or not (acc / "screening.sqlite").exists():
+            return {"started": False, "criteria": F.FAILURE_CRITERIA, "state": F.state(led)}
+        rep = _integrity_report()
+        fr = F.evaluate(acc, led, integrity_report=rep, data_quality=dq, apply=False)
+        recon = I.cash_reconciliation(acc)
+        revals = [{**e["body"], "at": e["at"]} for e in led.entries("failure_revalidation")]
+        active = rep.get("suspension", {}).get("active", [])
+        for s_ in fr["suspended"]:
+            s_["recovery"] = F.recovery_check(s_["level"], s_["target"], suspended_at=s_["since"],
+                                              data={"refused_suspect": (dq or {}).get("suspect", 1), "catch_up_share": ((dq or {}).get("catch_up", 0) / max((dq or {}).get("minutes", 0) or 1, 1)) if dq else 1},
+                                              reconciliation={"ok": bool(recon.get("ok")), "detail": f"cash differs from fills by Rs {recon.get('difference_inr')}"},
+                                              revalidations=revals, integrity_active=active)
+        out = clean({"started": True, "criteria": F.FAILURE_CRITERIA, "criteria_hash": F.criteria_hash(), **fr})
+        _fx["v"] = (time.time(), out)
+        return out
+
+    class ResumeIn(BaseModel):
+        level: str = Field(pattern="^(strategy|portfolio|system)$")
+        target: str = Field(min_length=2, max_length=80)
+        operator: str = Field(min_length=2, max_length=80)
+        reason: str = Field(min_length=10, max_length=300)
+
+    @api.post("/failure/resume")
+    def failure_resume(body: ResumeIn):
+        """Controlled recovery: every check must pass and an operator must give a reason. Never time-based."""
+        from nseql.screening import failure as F
+        from nseql.screening import integrity as I
+        from nseql.screening.evidence_guard import GuardedLedger
+        _fx.pop("v", None)
+        rep = failure_report()
+        sus = next((x for x in rep.get("suspended", []) if x["level"] == body.level and x["target"] == body.target), None)
+        if sus is None:
+            raise HTTPException(404, "no open suspension for that level and target")
+        try:
+            done = F.resume(GuardedLedger(I.Ledger(st.exp_dir), "operator"), body.level, body.target, operator=body.operator,
+                            reason=body.reason, checks=sus["recovery"],
+                            invalidated=body.target in {i["target"] for i in rep.get("invalidated", [])})
+        except PermissionError as e:
+            reg.audit(body.operator, "FAILURE_RESUME_DENIED", level=body.level, target=body.target, reason=str(e))
+            raise HTTPException(403, str(e)) from None
+        reg.audit(body.operator, "FAILURE_RESUMED", level=body.level, target=body.target, reason=body.reason)
+        _fx.pop("v", None)
+        sch = screening.get("sch")
+        if sch is not None:
+            F.apply_to_executor(sch.engine.x, sch.reg, F.state(I.Ledger(st.exp_dir)))
+        return {"resumed": True, **done, "note": "for a portfolio or system halt, reset the kill switch as well (Risk page)"}
+
     def _integrity_enforce() -> list[str]:
         """Predeclared suspension rules (integrity.SUSPEND): engage the kill switch (reduce-only) for an unacknowledged
         trigger. Only tightens; only the operator can reset."""
         from nseql.screening import integrity as I
         rep = _integrity_report(max_age=0)
         fired = I.enforce(rep, st.kill, I.Ledger(st.exp_dir))
+        try:
+            fired += _failure_enforce(rep)
+        except Exception as e:      # noqa: BLE001 - reported, never stops the lab
+            print(f"[failure] check failed: {type(e).__name__}: {e}", flush=True)
         try:
             from nseql.screening.evidence_guard import anchor
             anchor(st.exp_dir, I.Ledger(st.exp_dir), audit=reg.audit, note="integrity check")
@@ -2598,6 +2694,16 @@ def create_app() -> FastAPI:
 
     @api.post("/risk/reset")
     def reset(body: KillIn):
+        try:
+            from nseql.screening import failure as F
+            from nseql.screening import integrity as I
+            open_ = [x for x in F.state(I.Ledger(st.exp_dir))["suspended"] if x["level"] in ("portfolio", "system")]
+        except Exception:           # noqa: BLE001 - no ledger yet
+            open_ = []
+        if open_:
+            reg.audit(body.operator, "KILL_SWITCH_RESET_DENIED", reason="open failure-protocol halt")
+            raise HTTPException(403, f"open {open_[0]['level']} halt ({open_[0]['condition']}): complete the recovery protocol "
+                                     "(/failure/resume) first; a halt never ends because time passed")
         try:
             st.kill.reset(body.operator, body.reason, datetime.now())
         except PermissionError as e:

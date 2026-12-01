@@ -25,8 +25,9 @@ import sqlite3
 from datetime import datetime
 from pathlib import Path
 
-OPERATOR_KINDS = {"decision", "acknowledged"}
-EVALUATION_KINDS = {"criteria", "protocol", "holdout_access", "suspension", "ledger_digest", "hypothesis"}
+OPERATOR_KINDS = {"decision", "acknowledged", "failure_resumption"}
+EVALUATION_KINDS = {"criteria", "protocol", "holdout_access", "suspension", "ledger_digest", "hypothesis",
+                    "failure_criteria", "failure_suspension", "failure_invalidation", "failure_revalidation"}
 RESEARCH_KINDS = {"result", "knowledge", "concept"}
 
 
