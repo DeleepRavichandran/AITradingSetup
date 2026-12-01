@@ -2,6 +2,7 @@
 /* Brain Intelligence (services/screening/brain.py, observation only). What the brain knows, what it doubts, where it was
    wrong and corrected itself, and how each of its abilities measures against a simple baseline. Data: /brain.
    No combined intelligence score, no confidence percentages, no simulated agent activity. */
+import { useState } from "react";
 import { Tag, signedPct, statusTone } from "@/components/vega";
 import { useApi } from "@/lib/api";
 
@@ -17,6 +18,8 @@ export default function Brain() {
   const csRows = (cs?.results || []).filter((r: any) => r.horizon === 6);
   const d = q.data;
   const u = d?.uncertainty;
+  const [knowledgeFilter, setKnowledgeFilter] = useState("");
+  const entries = (d?.knowledge || []).filter((k: { status: string }) => !knowledgeFilter || k.status === knowledgeFilter);
   return (
     <>
       <div className="vhead"><div><h1>Brain Intelligence</h1><p>What the brain knows, what it doubts, and where it corrected itself. Observation only: it changes no trade.</p></div>
@@ -54,9 +57,12 @@ export default function Brain() {
 
         <section className="vp" style={{ marginTop: 14 }} aria-labelledby="kn-h">
           <div className="h"><div><h2 id="kn-h">Knowledge</h2><div className="sub2">Versioned on the evidence ledger; a correction is a new version, never a deletion</div></div></div>
+          <div className="b"><label>Evidence status<select value={knowledgeFilter} onChange={e => setKnowledgeFilter(e.target.value)}>
+            <option value="">All statuses</option>{Object.keys(KTONE).map(s => <option key={s}>{s}</option>)}</select></label>
+            <span role="status" className="dim">{entries.length} of {d.knowledge.length} entries</span></div>
           <div className="tw" style={{ ["--mh" as any]: "420px" }} tabIndex={0} aria-label="Knowledge entries (scrollable)"><table className="wrap" data-testid="knowledge">
             <thead><tr><th>Id</th><th>Status</th><th>Statement</th><th>Evidence</th><th>Limitations</th></tr></thead>
-            <tbody>{d.knowledge.map((k: any) => <tr key={k.id}><td><b>{k.id}</b><span className="st">v{k.version} · {String(k.at).slice(0, 10)}</span></td>
+            <tbody>{entries.map((k: any) => <tr key={k.id}><td><b>{k.id}</b><span className="st">v{k.version} · {String(k.at).slice(0, 10)}</span></td>
               <td><Tag tone={KTONE[k.status] ?? ""}>{k.status}</Tag></td><td style={{ minWidth: 260 }}>{k.statement}
                 {k.contradicting?.length > 0 && <span className="st">contradicted by: {k.contradicting.slice(0, 2).join("; ")}</span>}</td>
               <td style={{ fontSize: 12 }}>{Object.entries(k.evidence || {}).filter(([, v]) => v != null).map(([a, b]) => `${a} ${typeof b === "number" ? Math.round((b as number) * 1e4) / 1e4 : b}`).join(" · ") || "—"}</td>

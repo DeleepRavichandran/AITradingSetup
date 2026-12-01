@@ -40,7 +40,7 @@ function Curve({ today, bench }: { today: any; bench: any }) {
           : <p className="empty">No benchmark series yet: it needs at least one closed session.</p>}
       </div>
       <div className="ft"><span>Source: paper ledger{period === "all" && bench?.notes?.length ? ` · ${bench.notes[0]}` : ""}</span>
-        <span>{period === "session" ? (today?.charts?.session || "") : bench?.plain || ""}</span></div>
+        <span>{period === "session" ? (today?.charts?.session || "") : bench?.plain || ""}</span><Link href="/calendar">Performance calendar →</Link></div>
     </section>
   );
 }
@@ -70,7 +70,7 @@ export default function MissionControl() {
   return (
     <>
       <div className="vhead">
-        <div><h1>Mission Control</h1><p>One bot. Selective decisions. Evidence before execution.</p></div>
+        <div><h1>Mission Control</h1><p>Paper account, market coverage and recent decisions.</p></div>
         <div className="row" style={{ alignItems: "center" }}>
           <Tag tone={st.tone === "good" ? "ok" : st.tone === "crit" ? "no" : st.tone === "warn" ? "wait" : "info"} testid="mc-state">{st.label}</Tag>
         </div>

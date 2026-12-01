@@ -14,8 +14,8 @@ const AV: Record<string, [string, string]> = { available: ["ok", "data"], limite
 
 function fmt(v: number | null, unit: string) {
   if (v == null) return "—";
-  if (/%|share|return/.test(unit) && Math.abs(v) < 5) return `${v >= 0 && /vs|change|return/.test(unit) ? "+" : ""}${(v * 100).toFixed(Math.abs(v) < 0.1 ? 2 : 1)}%`;
   if (/correlation/.test(unit)) return v.toFixed(2);
+  if (/%|share|return/.test(unit)) return `${v >= 0 && /vs|change|return/.test(unit) ? "+" : ""}${(v * 100).toFixed(Math.abs(v) < 0.1 ? 2 : 1)}%`;
   if (Math.abs(v) >= 100) return Math.round(v).toLocaleString("en-IN");
   return v.toFixed(2);
 }
@@ -81,10 +81,10 @@ export default function Heatmaps() {
   const [time, setTime] = useState("");
   const [open, setOpen] = useState<string | null>(null);
   const [inspect, setInspect] = useState<string | null>(null);
-  useEffect(() => { const m = q.get("map"); if (m) setId(m); }, [q]);
+  useEffect(() => { const m = q.get("map"); if (m && /^[a-z_]+$/.test(m)) setId(m); }, [q]);
   const at = day && time ? `${day}T${time}` : "";
   const h = useApi<any>(`/heatmaps/${id}?tf=${tf}${sector ? `&sector=${encodeURIComponent(sector)}` : ""}${at ? `&at=${at}` : ""}`, at ? 0 : 60000);
-  const d = h.data, c = cat.data;
+  const d = !h.loading && !h.error && h.data?.id === id ? h.data : null, c = cat.data;
   const feats = (c?.features?.results || []).filter((r: any) => (FEATURE_OF[id] || []).includes(r.feature));
   const stockRows = d && ["relative_strength", "volume", "volatility", "opportunity", "portfolio_risk", "inferred_liquidity", "news", "data_quality"].includes(id);
   const groups = useMemo(() => {
@@ -110,7 +110,9 @@ export default function Heatmaps() {
             <label>time<input type="time" min="09:15" max="15:30" value={time} onChange={(e) => setTime(e.target.value)} /></label>
             {at && <button className="ghost" onClick={() => { setDay(""); setTime(""); }}>Back to live</button>}
           </div>
-          {h.error && <div className="banner crit">Could not load: {h.error}</div>}
+          {cat.error && <div role="alert" className="banner crit">Heatmap catalogue unavailable. <button onClick={cat.reload}>Retry catalogue</button></div>}
+          {h.loading && <p role="status" className="dim">Loading the selected heatmap…</p>}
+          {h.error && <div className="banner crit" role="alert">Could not load: {h.error} <button onClick={h.reload}>Retry map</button></div>}
           {d && <section className="vp" aria-labelledby="hm-title">
             <div className="h"><div><h2 id="hm-title">{d.title}</h2><div className="sub2">{d.unit || ""}</div></div>
               <Tag tone={AV[d.availability]?.[0] || ""} testid="hm-availability">{AV[d.availability]?.[1] || d.availability}</Tag></div>
@@ -120,9 +122,10 @@ export default function Heatmaps() {
                 : id === "market_cap" ? <Treemap tiles={d.tiles || []} onTile={setOpen} />
                 : <Grid h={d} onRow={stockRows ? (r) => (id === "inferred_liquidity" ? setInspect(r) : setOpen(r)) : undefined} />}
               {d.availability !== "unavailable" && d.rows?.length > 0 && <div className="legend" style={{ marginTop: 10 }}>
-                {d.scale === "diverging" ? <><span><i style={{ background: "var(--crit)" }} />negative</span><span><i style={{ background: "var(--sunk)" }} />near zero / no data</span><span><i style={{ background: "var(--good)" }} />positive</span></>
-                  : <><span><i style={{ background: "var(--sunk)" }} />low / no data</span><span><i style={{ background: "var(--data)" }} />high</span></>}
-                <span>colour saturates at the 95th percentile</span></div>}
+                {d.scale === "diverging" ? <><span><i style={{ background: "var(--crit)" }} />negative</span><span><i style={{ background: "var(--sunk)" }} />near zero</span><span><i style={{ background: "var(--good)" }} />positive</span></>
+                  : <><span><i style={{ background: "var(--sunk)" }} />low</span><span><i style={{ background: "var(--data)" }} />high</span></>}
+                <span>— missing value</span>
+                <span>{id === "market_cap" ? "Colour relative to the largest move" : id === "correlation" ? "Scale −1 to +1" : "Colour saturates at the 95th percentile"}</span></div>}
               {inspect && d.levels?.[inspect] && <div style={{ marginTop: 12 }} data-testid="hm-levels">
                 <h3 style={{ marginTop: 0 }}>{inspect}: inferred liquidity levels (from candles, not resting orders)</h3>
                 <div className="vlist">{d.levels[inspect].sort((a: any, b: any) => a.distance - b.distance).map((l: any, i: number) =>

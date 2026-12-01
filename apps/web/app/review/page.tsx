@@ -2,7 +2,8 @@
 /* Daily Review: the lab's own after-close analysis of each session (services/screening/daily_review.py), from /api/review.
    Plain findings first, each built from a saved number; the details below. Analysis only: nothing here trades or
    changes a rule. One day is one sample. */
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { DataTable, Err, Panel, Skeleton } from "@/components/ui";
 import { inr, num, pct, post, useApi } from "@/lib/api";
 
@@ -16,10 +17,20 @@ const STEP: Record<string, string> = { loss_study: "Why trades lost (loss study)
 const signed = (x: number | null | undefined, d = 2) => (x == null ? "—" : `${x >= 0 ? "+" : "−"}${num(Math.abs(x), d)}`);
 
 export default function Review() {
+  return <Suspense fallback={<Skeleton lines={5} />}><ReviewRoute /></Suspense>;
+}
+function ReviewRoute() {
+  const query = useSearchParams();
+  const initial = query.has("account") || query.has("day") ? `${query.get("account") || ""}/${query.get("day") || ""}` : "";
+  return <SessionReview key={initial} initial={initial} />;
+}
+function SessionReview({ initial }: { initial: string }) {
   const list = useApi<any>("/review", 30000);
   const sessions: any[] = list.data?.sessions || [];
-  const [pick, setPick] = useState<string>("");
-  const cur = sessions.find((s) => `${s.account}/${s.day}` === pick) || sessions[0];
+  const [pick, setPick] = useState(initial);
+  const cur = pick ? sessions.find(s => `${s.account}/${s.day}` === pick) : sessions[0];
+  const visible = sessions.slice(0, 15);
+  if (cur && !visible.includes(cur)) visible.push(cur);
   const live = cur && ["running", "queued"].includes(cur.state);
   const one = useApi<any>(cur ? `/review/${encodeURIComponent(cur.account)}/${cur.day}` : null, live ? 15000 : 0);
   const [msg, setMsg] = useState<string | null>(null);
@@ -31,8 +42,9 @@ export default function Review() {
       list.reload(); one.reload();
     } catch (e: any) { setMsg(`Could not queue: ${e.message}`); }
   };
-  const rev = one.data?.review;
-  const st = one.data?.status;
+  const detail = cur && one.data?.account === cur.account && one.data?.day === cur.day ? one.data : null;
+  const rev = detail?.review;
+  const st = detail?.status;
   return (
     <>
       <h1>Daily Review</h1>
@@ -45,9 +57,10 @@ export default function Review() {
           <p className="ink2" data-testid="review-empty">The first review appears after the bot finishes a full trading day (after 15:30 IST). Holidays and weekends have
             no session and no review.</p>
         </Panel>)}
+      {list.data && pick && !cur && <p role="status">The requested account and date have no indexed review.</p>}
       {sessions.length > 0 && (
         <div className="seg" role="group" aria-label="Session" style={{ marginBottom: 14, flexWrap: "wrap" }}>
-          {sessions.slice(0, 15).map((s) => (
+          {visible.map((s) => (
             <button key={`${s.account}/${s.day}`} type="button" aria-pressed={cur === s} onClick={() => setPick(`${s.account}/${s.day}`)}
               title={`${s.account}: ${STATE[s.state]?.[0] || s.state}`}>
               {new Date(`${s.day}T12:00:00`).toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short" })}

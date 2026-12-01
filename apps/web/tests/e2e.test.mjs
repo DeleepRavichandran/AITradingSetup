@@ -74,6 +74,46 @@ before(async () => {
 });
 after(async () => { await browser?.close(); server?.kill(); });
 
+describe("Performance and learning calendar", () => {
+  test("account/date drilldown, recorded subtotal and missing coverage at desktop and mobile widths", async () => {
+    for (const width of [1440, 390]) {
+      const account = "live_angelone_100000_r2_v14", day = "2026-11-30";
+      const other = "live_x";
+      const { page, ctx, state, errors } = await open("/calendar", { viewport: { width, height: 900 }, override: {
+        "/platform/status": fx => { const status = fx["/platform/status"](); status.market.ist_time = "2026-12-01 16:00"; return status; },
+        "/review": () => ({ sessions: [{ account, day, state: "done" }, { account: other, day, state: "none" }] }),
+        // Published ledger values from docs/rca/2026-11-30.md. This is an API-shaped test, not an operator connection.
+        [`/review/${account}/${day}`]: () => ({ account, day, state: "done", review: {
+          account, day, headline: ["Six positions were still open at the 15:15 square-off."],
+          trade_report: { day, round_trips: 10, won: 2, lost: 8, net_inr: -685.52, charges_inr: 95.02, trades: [] }
+        } }),
+        [`/review/${other}/${day}`]: () => ({ account: other, day, state: "none", review: null }),
+      } });
+      const detail = page.getByRole("region", { name: "Selected session" });
+      const lossDay = page.getByRole("button", { name: /30 November 2026, Loss/ });
+      await lossDay.waitFor();
+      await lossDay.click();
+      await detail.getByText("2 / 8", { exact: true }).waitFor();
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+      await page.getByRole("button", { name: /23 November 2026, No record/ }).click();
+      await detail.getByText(/Trading activity is unknown/).waitFor();
+      await lossDay.click();
+      await detail.getByRole("link", { name: "Open full daily review" }).click();
+      await page.getByTestId("review-headline").getByText(/Six positions/).waitFor();
+      assert.equal(new URL(page.url()).searchParams.get("account"), account);
+      await page.goBack();
+      await page.getByLabel("Paper account").selectOption(other);
+      await detail.getByText("Ledger unavailable", { exact: false }).waitFor();
+      assert.equal(await detail.getByText(/685\.52/).count(), 0);
+      await page.getByRole("button", { name: "Next month" }).click();
+      await page.getByRole("heading", { name: "December 2026", exact: true }).waitFor();
+      assert.deepEqual(state.posts, []);
+      assert.deepEqual(errors, []);
+      await ctx.close();
+    }
+  });
+});
+
 describe("Command Deck safety", () => {
   test("typed kill command needs confirmation; Confirm then engages it", async () => {
     const { page, ctx, state, errors } = await open("/deck");
