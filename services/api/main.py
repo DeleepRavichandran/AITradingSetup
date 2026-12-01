@@ -2688,7 +2688,14 @@ def create_app() -> FastAPI:
             f = DR.review_dir(st.exp_dir, Path(root).name, day) / "RCA.md"
             if f.exists():
                 rca = alerts_mod.rca_excerpt(f.read_text(encoding="utf-8"))
+        held = sorted({sch.reg.symbols[sch.reg.sym[i]] for i in np.flatnonzero(sch.engine.pos == 1)})
+        last_good = dict(db.execute("SELECT symbol, MAX(ts) FROM events WHERE ts >= ? AND ts < ? GROUP BY symbol", (day, _next_day(day))).fetchall())
+        waiting = {r[0]: r[1] for r in db.execute("SELECT symbol, MIN(decided_at) FROM paper_orders WHERE side='SELL' AND status = 'pending' "
+                                                  "AND decided_at >= ? GROUP BY symbol",
+                                                  (day,)).fetchall()}
+        unresolved = [{"symbol": s_, "last_good": last_good.get(s_), "exit_waiting_since": waiting.get(s_)} for s_ in held]
         return {"day": day, "now": now.isoformat(timespec="seconds"), "market_open": views.market_session(_calendar(), now).get("open", False),
+                "unresolved": unresolved,
                 "fills": fills, "entries_today": snap.get("entries_today"), "entries_allowed": snap.get("entries_allowed_today"),
                 "halted_today": bool(snap.get("halted_today")), "kill_switch": st.kill.engaged,
                 "last_processed": last, "premarket": pm, "summary": summary, "rca": rca}
@@ -2710,6 +2717,31 @@ def create_app() -> FastAPI:
             except Exception as e:                  # noqa: BLE001 - alerts must never disturb the lab
                 print(f"[alerts] error: {type(e).__name__}: {e}", flush=True)
             time.sleep(30)
+
+    def _reconcile_loop():
+        """After each close (15:45+): compare the day's accepted 1-minute candles with Angel One's daily candle and record
+        every disagreement. Same provider, different endpoint: labelled NOT independent. Nothing is changed."""
+        from nseql.screening import reconcile as RC
+        while True:
+            try:
+                now = datetime.now(views.IST).replace(tzinfo=None)
+                day = now.strftime("%Y-%m-%d")
+                out = st.exp_dir / "reconcile" / f"{day}.json"
+                sch = _screening_open()
+                if (sch is not None and _calendar().is_session(now.date()) and now.strftime("%H:%M") >= "15:45" and not out.exists()
+                        and hasattr(sch.feed, "tokens")):
+                    ref, failed = RC.angel_daily_reference(_angel_api(), sch.feed.tokens, day)
+                    res = RC.reconcile_day(sch.store, day, ref, source="Angel One daily candle (same provider)", independent=False)
+                    res["failed"] = failed
+                    out.parent.mkdir(parents=True, exist_ok=True)
+                    out.write_text(json.dumps(res, indent=1), encoding="utf-8")
+                    print(f"[reconcile] {day}: {res['discrepancies']} discrepancies in {res['symbols_with_discrepancies']} symbols", flush=True)
+            except Exception as e:                  # noqa: BLE001 - a check must never disturb the lab
+                print(f"[reconcile] error: {type(e).__name__}: {e}", flush=True)
+            time.sleep(120)
+
+    if os.environ.get("NSEQL_LIVE_SCREENING", "").lower() == "angelone":
+        threading.Thread(target=_reconcile_loop, name="reconcile", daemon=True).start()
 
     app.state.alert_view = _alert_view
     if st.notifier.channels["telegram"].configured and os.environ.get("NSEQL_LIVE_SCREENING", "").lower() == "angelone":

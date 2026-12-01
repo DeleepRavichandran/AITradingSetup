@@ -41,6 +41,20 @@ class BrokerMinutePoller:
         self.status = "never polled"
         self.cursor = 0
         self.last_cycle = {"requests": 0, "seconds": None, "polled": 0}
+        self.raw_log: list[dict] = []           # every provider answer, kept verbatim (drained into the store each cycle)
+
+    def drain_raw(self) -> list[dict]:
+        out, self.raw_log = self.raw_log, []
+        return out
+
+    def _keep_raw(self, api, symbol: str, token, since, now, error: str | None = None) -> None:
+        """2026-11-30: the bad closing candles could not be traced to the provider because only parsed rows were kept.
+        Now each answer is stored as received, with the request window and the time it arrived."""
+        rows = None if error else getattr(api, "last_raw", None)
+        self.raw_log.append({"fetched_at": time.time(), "provider": "angelone", "endpoint": "getCandleData", "symbol": symbol,
+                             "token": str(token), "req_from": pd.Timestamp(since).isoformat(), "req_to": pd.Timestamp(now).isoformat(),
+                             "rows": rows if isinstance(rows, list) else None, "status": "error" if error else "ok", "error": error})
+        del self.raw_log[:-5000]
 
     @property
     def capacity(self) -> int:
@@ -75,7 +89,9 @@ class BrokerMinutePoller:
                 df = api.candles(t["token"], "1m", since.to_pydatetime(), now.to_pydatetime())
             except Exception as e:  # noqa: BLE001 - one symbol failing must not stop the others
                 self.errors[s] = f"{type(e).__name__}: {e}"
+                self._keep_raw(api, s, t["token"], since, now, error=self.errors[s][:300])
                 continue
+            self._keep_raw(api, s, t["token"], since, now)
             self.errors.pop(s, None)
             if df.empty:
                 continue

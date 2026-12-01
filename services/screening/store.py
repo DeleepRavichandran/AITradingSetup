@@ -45,6 +45,14 @@ CREATE INDEX IF NOT EXISTS ix_journal_ts ON journal(ts);
 CREATE TABLE IF NOT EXISTS paper_fills (fill_key TEXT PRIMARY KEY, order_key TEXT, config_id TEXT, symbol TEXT, side TEXT, ts TEXT,
   qty INTEGER, price REAL, charges_paise INTEGER, realized_paise INTEGER);
 CREATE INDEX IF NOT EXISTS ix_fills_order ON paper_fills(order_key);
+CREATE TABLE IF NOT EXISTS raw_payloads (id INTEGER PRIMARY KEY AUTOINCREMENT, fetched_at REAL, provider TEXT, endpoint TEXT,
+  symbol TEXT, token TEXT, req_from TEXT, req_to TEXT, status TEXT, error TEXT, n_rows INTEGER, sha256 TEXT, payload TEXT);
+CREATE INDEX IF NOT EXISTS ix_raw_payloads_sym ON raw_payloads(symbol, fetched_at);
+CREATE TABLE IF NOT EXISTS raw_candles (payload_id INTEGER, symbol TEXT, provider_ts TEXT, ts TEXT, open REAL, high REAL, low REAL,
+  close REAL, volume REAL, row_sha TEXT);
+CREATE INDEX IF NOT EXISTS ix_raw_candles ON raw_candles(symbol, ts);
+CREATE TABLE IF NOT EXISTS discrepancies (day TEXT, symbol TEXT, field TEXT, ours REAL, theirs REAL, rel_diff REAL, source TEXT,
+  independent INTEGER, recorded_at REAL, note TEXT);
 CREATE TABLE IF NOT EXISTS event_quarantine (symbol TEXT, ts TEXT, open REAL, high REAL, low REAL, close REAL, volume REAL,
   source TEXT, received_at REAL, reason TEXT);
 CREATE TABLE IF NOT EXISTS refusals (minute TEXT, reason TEXT, n INTEGER, PRIMARY KEY (minute, reason));
@@ -204,6 +212,67 @@ class ScreeningStore:
             self._ctx.clear()                   # rebuilt from what was actually stored
             raise
         return out
+
+    @_locked
+    def add_raw(self, records: list[dict]) -> int:
+        """Provider answers exactly as received (append-only). Each candle row is also kept with the provider's own
+        timestamp text and its normalized end-of-minute time, so any stored or quarantined bar links back to its source."""
+        import hashlib
+        n = 0
+        cur = self.db.cursor()
+        cur.execute("BEGIN")
+        try:
+            for r in records:
+                rows = r.get("rows")
+                payload = json.dumps(rows, separators=(",", ":"), default=str) if rows is not None else None
+                sha = hashlib.sha256(payload.encode()).hexdigest() if payload is not None else None
+                cur.execute("INSERT INTO raw_payloads (fetched_at, provider, endpoint, symbol, token, req_from, req_to, status, error, "
+                            "n_rows, sha256, payload) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+                            (r.get("fetched_at"), r.get("provider"), r.get("endpoint"), r.get("symbol"), r.get("token"), r.get("req_from"),
+                             r.get("req_to"), r.get("status"), r.get("error"), len(rows) if rows is not None else None, sha, payload))
+                pid = cur.lastrowid
+                for row in rows or []:
+                    if not isinstance(row, (list, tuple)) or len(row) < 6:
+                        cur.execute("INSERT INTO raw_candles VALUES (?,?,?,?,?,?,?,?,?,?)",
+                                    (pid, r.get("symbol"), str(row)[:200], None, None, None, None, None, None, "schema: unexpected row shape"))
+                        continue
+                    try:
+                        end = (pd.Timestamp(row[0]).tz_convert("Asia/Kolkata").tz_localize(None) + pd.Timedelta(minutes=1)).strftime("%Y-%m-%dT%H:%M:%S")
+                    except (ValueError, TypeError):
+                        end = None
+                    rs = hashlib.sha256(json.dumps(list(row[:6]), default=str).encode()).hexdigest()[:16]
+                    cur.execute("INSERT INTO raw_candles VALUES (?,?,?,?,?,?,?,?,?,?)",
+                                (pid, r.get("symbol"), str(row[0]), end, *[float(x) if x is not None else None for x in row[1:6]], rs))
+                n += 1
+            cur.execute("COMMIT")
+        except Exception:
+            cur.execute("ROLLBACK")
+            raise
+        return n
+
+    def raw_for(self, symbol: str, ts: str) -> list[dict]:
+        """Every provider answer that carried this symbol's candle for minute `ts` (normalized, end-stamped)."""
+        q = ("SELECT p.id, p.fetched_at, p.provider, p.endpoint, p.sha256, c.provider_ts, c.open, c.high, c.low, c.close, c.volume "
+             "FROM raw_candles c JOIN raw_payloads p ON p.id = c.payload_id WHERE c.symbol = ? AND c.ts = ? ORDER BY p.fetched_at")
+        cols = ("payload_id", "fetched_at", "provider", "endpoint", "payload_sha256", "provider_ts", "open", "high", "low", "close", "volume")
+        return [dict(zip(cols, r)) for r in self.db.execute(q, (symbol, _iso(ts))).fetchall()]
+
+    @_locked
+    def quarantine(self, bars: list[dict], *, source: str, reason: str) -> int:
+        """Keep bars that will not be used, with the reason (nothing received is dropped without a record)."""
+        now = time.time()
+        rows = [(b["symbol"], _iso(b["ts"]), float(b["open"]), float(b["high"]), float(b["low"]), float(b["close"]), float(b["volume"]),
+                 source, now, reason) for b in bars]
+        self.db.executemany("INSERT INTO event_quarantine VALUES (?,?,?,?,?,?,?,?,?,?)", rows)
+        return len(rows)
+
+    @_locked
+    def add_discrepancies(self, rows: list[dict]) -> int:
+        now = time.time()
+        self.db.executemany("INSERT INTO discrepancies VALUES (?,?,?,?,?,?,?,?,?,?)",
+                            [(r["day"], r["symbol"], r["field"], r["ours"], r["theirs"], r["rel_diff"], r["source"],
+                              1 if r.get("independent") else 0, now, r.get("note", "")) for r in rows])
+        return len(rows)
 
     @_locked
     def pending_minutes(self, after: str | None, upto: str) -> list[str]:

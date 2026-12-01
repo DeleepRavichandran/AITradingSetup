@@ -193,7 +193,8 @@ class MinuteScheduler:
         ok = [b for b in bars if _in_session(b["ts"])]
         out = self.store.add_events(ok, processed_upto=self.watermark, source=source)
         if len(ok) != len(bars):
-            out["outside_session"] = len(bars) - len(ok)
+            off = [b for b in bars if not _in_session(b["ts"])]
+            out["outside_session"] = self.store.quarantine(off, source=source, reason="outside the 09:16-15:30 continuous session")
         return out
 
     # ------------------------------------------------------------------ one cycle
@@ -211,6 +212,11 @@ class MinuteScheduler:
             else:
                 fetched = self.feed.fetch(now)
             got = self.ingest(fetched, getattr(self.feed, "label", "feed")) if self.feed is not None else {}
+            if hasattr(self.feed, "drain_raw"):
+                try:
+                    self.store.add_raw(self.feed.drain_raw())          # provider answers as received (evidence, not used to trade)
+                except Exception as e:                                 # noqa: BLE001 - evidence keeping must not stop trading
+                    got["raw_error"] = f"{type(e).__name__}: {e}"
             upto = _iso(now - pd.Timedelta(seconds=self.grace))
             before = self.watermark
             minutes = [m for m in self.store.pending_minutes(before, upto) if _in_session(m)]   # older stores may hold pre-open bars

@@ -85,6 +85,16 @@ def events(view: dict, state: dict, cats: set[str] | None = None) -> list[tuple[
         elif lag <= STALL_MINUTES and stall:
             add("health", f"recover:{stall}", "health", f"✅ Bot is processing candles again (last {last[11:16]} IST).")
 
+    for u in view.get("unresolved", []) if view.get("market_open") and now else []:
+        lg = u.get("last_good")
+        gap = _minutes_between(lg, now) if lg else None
+        if gap is None or gap > STALL_MINUTES:
+            add("health", f"unresolved:{day}:{u['symbol']}:{lg}", "health",
+                f"⚠️ {u['symbol']}: position open but no trusted price "
+                + (f"for {int(gap)} minutes (last good candle {lg[11:16]} IST)" if gap is not None else "today")
+                + (f". An exit has been waiting since {u['exit_waiting_since'][11:16]}" if u.get("exit_waiting_since") else "")
+                + ". Its stop or exit cannot run until a trusted candle arrives; nothing has been sold.")
+
     pm = view.get("premarket")
     if pm and pm.get("selected"):
         add("premarket", f"pm:{day}", "premarket",
