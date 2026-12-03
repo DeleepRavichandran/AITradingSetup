@@ -27,6 +27,13 @@ function Tail($name, $n = 25) {
 
 Say $null "lab folder $repo, version $((git rev-parse --short HEAD 2>$null))"
 
+# 0. a git command that was interrupted leaves .git\index.lock behind and blocks every later update
+$lock = Join-Path $repo ".git\index.lock"
+if (Test-Path $lock) {
+    if (Get-Process git -ErrorAction SilentlyContinue) { Say $false "a git process is still running; .git\index.lock left in place" }
+    else { Remove-Item $lock -Force; Say $true "removed a stale .git\index.lock (left by an interrupted git command)" }
+}
+
 # 1. stop anything left over (a dead or stuck API holds port 8000 and makes every new start fail)
 $old = Get-CimInstance Win32_Process -Filter "Name='python.exe' OR Name='node.exe'" | Where-Object { $_.CommandLine -match 'nseql|next' }
 foreach ($p in $old) { Stop-Process -Id $p.ProcessId -Force -ErrorAction SilentlyContinue }
@@ -67,8 +74,21 @@ if (-not (Test-Path (Join-Path $repo "apps\web\.next\BUILD_ID"))) {
     if ($ok) { Say $true "dashboard built" } else { Say $false "dashboard build failed (see doctor.log)" }
 } else { Say $true "the dashboard is built" }
 
-# 4. start and wait
-Say $null "starting the lab"
+# 4. watchdog: every 5 minutes, restart the lab if it does not answer (no windows that can be closed by mistake)
+try {
+    $wa = New-ScheduledTaskAction -Execute "powershell.exe" -Argument "-ExecutionPolicy Bypass -WindowStyle Hidden -File `"$(Join-Path $PSScriptRoot 'watchdog.ps1')`""
+    $wt = New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(2) -RepetitionInterval (New-TimeSpan -Minutes 5)
+    $ws = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -StartWhenAvailable -MultipleInstances IgnoreNew `
+        -ExecutionTimeLimit (New-TimeSpan -Minutes 10)
+    Register-ScheduledTask -TaskName "NSE AI Quant Lab watchdog" -Action $wa -Trigger $wt -Settings $ws -Force `
+        -Description "Restarts the lab if it stops answering (checks every 5 minutes; logs to experiments\logs\watchdog.log)." | Out-Null
+    Say $true "watchdog installed: checks the lab every 5 minutes and restarts it if needed"
+} catch { Say $false "could not install the watchdog task: $($_.Exception.Message)" }
+$sleep = (powercfg /query SCHEME_CURRENT SUB_SLEEP STANDBYIDLE 2>$null | Select-String "Current AC Power Setting Index" | Select-Object -First 1)
+if ($sleep) { Say $null "sleep after idle (on charger): $($sleep.ToString().Split(':')[-1].Trim()) (0x00000000 = never; the lab stops trading while the laptop sleeps)" }
+
+# 5. start (hidden: no windows to close) and wait
+Say $null "starting the lab (hidden)"
 & powershell -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot "start.ps1") -Hidden
 $api = $false
 for ($k = 0; $k -lt 36; $k++) {

@@ -2925,6 +2925,25 @@ def create_app() -> FastAPI:
     if os.environ.get("NSEQL_LIVE_SCREENING", "").lower() == "angelone":
         threading.Thread(target=_evidence_loop, name="evidence", daemon=True).start()
 
+    def _heartbeat_loop():
+        """Every minute: write the time (and memory in use, when measurable) to experiments/logs/heartbeat.txt. When the
+        lab stops without an error (2026-12-02/03), the watchdog logs this last heartbeat, so the time of death is known."""
+        hb = st.exp_dir / "logs" / "heartbeat.txt"
+        try:
+            import psutil
+            proc = psutil.Process()
+        except Exception:                           # noqa: BLE001 - optional
+            proc = None
+        while True:
+            try:
+                hb.parent.mkdir(parents=True, exist_ok=True)
+                mem = f", memory {proc.memory_info().rss / 2**20:.0f} MB" if proc else ""
+                hb.write_text(f"{datetime.now():%Y-%m-%d %H:%M:%S}{mem}, threads {threading.active_count()}", encoding="utf-8")
+            except Exception:                       # noqa: BLE001 - never disturbs the lab
+                pass
+            time.sleep(60)
+
+    threading.Thread(target=_heartbeat_loop, name="heartbeat", daemon=True).start()
     app.state.alert_view = _alert_view
     if st.notifier.channels["telegram"].configured and os.environ.get("NSEQL_LIVE_SCREENING", "").lower() == "angelone":
         threading.Thread(target=_alert_loop, name="telegram-alerts", daemon=True).start()

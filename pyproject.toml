@@ -12,6 +12,7 @@ dependencies = [
   "pandas>=2.2",
   "pyarrow>=16",
   "scipy>=1.13",
+  "psutil>=5.9",
   "scikit-learn>=1.5",
   "pydantic>=2.7",
   "fastapi>=0.111",
