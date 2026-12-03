@@ -1322,6 +1322,18 @@ def create_app() -> FastAPI:
                     log(f"shadow portfolio B not started: {type(e).__name__}: {e}")
             sch.on_session_close = lambda day, _n=name: reviews.submit(_n, day)     # automatic daily review after 15:30
             sch.start()
+
+            def _review_watch():
+                """After the close, every 10 minutes: queue any finished session without a review (a missing 15:30 candle
+                or an outage must not leave a day without its review and RCA)."""
+                while True:
+                    time.sleep(600)
+                    try:
+                        if datetime.now(views.IST).strftime("%H:%M") >= "15:40":
+                            reviews.catch_up()
+                    except Exception as e:      # noqa: BLE001
+                        log(f"daily review watch: {type(e).__name__}: {e}")
+            threading.Thread(target=_review_watch, name="review-watch", daemon=True).start()
             try:
                 q = reviews.catch_up()
                 if q:

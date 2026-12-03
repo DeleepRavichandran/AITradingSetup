@@ -103,3 +103,22 @@ def test_queue_waits_for_the_close_runs_one_at_a_time_and_never_twice(tmp_path, 
     # catch-up queues closed sessions without a finished review; a finished one is skipped
     q2 = R.ReviewQueue(exp, busy=lambda: True, runner=runner, log=lambda m: None)
     assert q2.catch_up() == []                               # DAY already reviewed (partial counts as reviewed)
+
+
+def test_a_session_without_its_1530_candle_still_gets_a_review_once_the_day_is_over(tmp_path):
+    """2026-12-01..03: no 15:30 candle (feed gaps, an outage) meant no review and no RCA for exactly the worst days."""
+    from datetime import datetime
+    acct = tmp_path / "screening" / "live_partial"
+    syms = symbols(3)
+    sch = MinuteScheduler(acct, syms, portfolio=PortfolioRules(capital=100_000), live_from=f"{DAY}T09:16:00")
+    sch.verbose = False
+    for ts, bars in minute_stream(3, [DAY], seed=7):
+        if ts.strftime("%H:%M") > "10:24":                       # the lab died at 10:24 (as on 2 Dec)
+            break
+        sch.ingest(bars)
+        sch.run_cycle(ts + pd.Timedelta(seconds=6))
+    sch.store.db.commit()
+    (acct / "live.json").write_text(json.dumps({"live_from": f"{DAY}T09:16:00", "symbols": syms, "capital": 100_000}))
+    assert R.closed_sessions(acct, now=datetime(2026, 11, 16, 14, 0)) == []          # same day, market still open
+    assert R.closed_sessions(acct, now=datetime(2026, 11, 16, 15, 40)) == [DAY]      # after the close
+    assert R.closed_sessions(acct, now=datetime(2026, 11, 17, 9, 0)) == [DAY]        # any later day

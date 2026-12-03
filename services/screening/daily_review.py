@@ -55,22 +55,27 @@ def live_accounts(exp_dir: Path) -> list[Path]:
     return sorted(out, key=lambda p: (p / "live.json").stat().st_mtime)
 
 
-def closed_sessions(account: Path) -> list[str]:
-    """Days on which the account processed the 15:30 minute at or after its live start (the session closed with data
-    while the account was paper trading; warm-up history and holidays do not count)."""
+def closed_sessions(account: Path, now: datetime | None = None) -> list[str]:
+    """Days on which the account processed minutes at or after its live start and whose session is over (an earlier day,
+    or today after 15:35 IST). 2026-12-01..03 had no 15:30 candle (feed gaps, an outage) and so got no review or RCA,
+    although those were the days that most needed one; a partial day is reviewed and its RCA shows the gaps.
+    Warm-up history and holidays do not count."""
     try:
         live_from = json.loads((Path(account) / "live.json").read_text()).get("live_from") or ""
     except (OSError, ValueError):
         live_from = ""
     con = sqlite3.connect(f"file:{Path(account) / 'screening.sqlite'}?mode=ro", uri=True)
     try:
-        rows = con.execute("SELECT DISTINCT substr(minute,1,10) FROM cycles WHERE status='processed' AND substr(minute,12,5)='15:30' "
+        rows = con.execute("SELECT DISTINCT substr(minute,1,10) FROM cycles WHERE status='processed' AND mode != 'warmup' "
                            "AND minute >= ? ORDER BY 1", (live_from,)).fetchall()
     except sqlite3.Error:
         return []
     finally:
         con.close()
-    return [r[0] for r in rows]
+    from datetime import timedelta, timezone
+    now = now or datetime.now(timezone(timedelta(hours=5, minutes=30))).replace(tzinfo=None)
+    today = now.strftime("%Y-%m-%d")
+    return [r[0] for r in rows if r[0] < today or (r[0] == today and now.strftime("%H:%M") >= "15:35")]
 
 
 def status(exp_dir: Path, account: str, day: str) -> dict | None:
