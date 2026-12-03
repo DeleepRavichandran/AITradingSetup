@@ -231,6 +231,17 @@ class ScreeningStore:
                             (r.get("fetched_at"), r.get("provider"), r.get("endpoint"), r.get("symbol"), r.get("token"), r.get("req_from"),
                              r.get("req_to"), r.get("status"), r.get("error"), len(rows) if rows is not None else None, sha, payload))
                 pid = cur.lastrowid
+                if r.get("candle"):                     # a candle the lab BUILT from these ticks (SmartStream)
+                    cd = r["candle"]
+                    span = f"ticks {rows[0][0]}..{rows[-1][0]} ms ({len(rows)})" if rows else "no ticks"
+                    rs = hashlib.sha256(json.dumps(cd, default=str).encode()).hexdigest()[:16]
+                    cur.execute("INSERT INTO raw_candles VALUES (?,?,?,?,?,?,?,?,?,?)",
+                                (pid, r.get("symbol"), span, cd[0][:19], *[float(x) for x in cd[1:6]], rs))
+                    n += 1
+                    continue
+                if r.get("endpoint") not in (None, "getCandleData"):
+                    n += 1
+                    continue
                 for row in rows or []:
                     if not isinstance(row, (list, tuple)) or len(row) < 6:
                         cur.execute("INSERT INTO raw_candles VALUES (?,?,?,?,?,?,?,?,?,?)",

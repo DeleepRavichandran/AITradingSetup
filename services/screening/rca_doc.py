@@ -229,6 +229,12 @@ def data_quality(account: Path, day: str) -> dict | None:
     try:
         nxt = (date.fromisoformat(day) + timedelta(days=1)).isoformat()
         cyc = con.execute("SELECT mode, lag_s FROM cycles WHERE status='processed' AND minute >= ? AND minute < ?", (day, nxt)).fetchall()
+        try:                                   # catch-up minutes decided together in a burst (> 5 at once) = an outage backlog
+            burst = con.execute("SELECT COALESCE(SUM(n),0) FROM (SELECT COUNT(*) n FROM cycles WHERE status='processed' AND mode='catch-up' "
+                                "AND minute >= ? AND minute < ? AND decided_at IS NOT NULL GROUP BY substr(decided_at,1,19) HAVING n > 5)",
+                                (day, nxt)).fetchone()[0]
+        except sqlite3.OperationalError:
+            burst = 0
         ev = con.execute("SELECT COUNT(*), SUM(late), COUNT(DISTINCT symbol) FROM events WHERE ts >= ? AND ts < ?", (day, nxt)).fetchone()
         try:
             q = con.execute("SELECT COUNT(*), SUM(reason LIKE 'suspect%'), MIN(ts), MAX(ts) FROM event_quarantine WHERE ts >= ? AND ts < ?",
@@ -241,7 +247,8 @@ def data_quality(account: Path, day: str) -> dict | None:
         return None
     lags = sorted(l for _, l in cyc if l is not None)
     syms = ev[2] or 0
-    return {"minutes": len(cyc), "catch_up": sum(1 for m, _ in cyc if m == "catch-up"),
+    cu = sum(1 for m, _ in cyc if m == "catch-up")
+    return {"minutes": len(cyc), "catch_up": cu, "outage_backlog": int(burst), "late_data": cu - int(burst),
             "lag_p50_s": lags[len(lags) // 2] if lags else None, "lag_max_s": lags[-1] if lags else None,
             "bars": ev[0], "late_bars": int(ev[1] or 0), "symbols": syms, "missing_bars": max(0, syms * 375 - (ev[0] or 0)),
             "quarantined": int(q[0] or 0), "suspect": int(q[1] or 0), "quarantine_from": (q[2] or "")[11:16], "quarantine_to": (q[3] or "")[11:16]}
@@ -252,7 +259,8 @@ def data_section(dq: dict | None) -> str:
         return ""
     bad = dq["catch_up"] > 10 or dq["late_bars"] > 50 or dq.get("quarantined", 0) > 0
     L = ["", "## 11. Data quality (what the feed delivered)", "",
-         f"- {dq['minutes']} minutes processed; **{dq['catch_up']} catch-up** (decided too late to trade new buys)"
+         f"- {dq['minutes']} minutes processed; **{dq['catch_up']} catch-up** (decided too late to trade new buys"
+         + (f": {dq.get('outage_backlog', 0)} recovered in bursts after an outage, {dq.get('late_data', dq['catch_up'])} late data)" if "outage_backlog" in dq else ")")
          + (f", {dq['catch_up'] / max(dq['minutes'], 1):.0%} of the session" if dq["minutes"] else ""),
          f"- Candles: {dq['bars']:,} from {dq['symbols']} stocks; **{dq['late_bars']} arrived late**; about {dq['missing_bars']} missing",
          f"- Decision lag: median {dq['lag_p50_s']:.0f} s, worst {dq['lag_max_s']:.0f} s" if dq["lag_p50_s"] is not None else "- Decision lag: not recorded"]

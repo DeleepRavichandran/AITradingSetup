@@ -1283,7 +1283,13 @@ def create_app() -> FastAPI:
             syms = [x["symbol"] for x in tokens]
             if not first and json.loads(lf.read_text()).get("capital", PortfolioRules.capital) != capital:
                 raise RuntimeError(f"paper account '{name}' was started with a different capital; set NSEQL_LIVE_RUN to a new name to start fresh")
-            sch = MinuteScheduler(root, syms, None, feed=BrokerMinutePoller(tokens, _angel_api), kill=st.kill, mode="live",
+            poller = BrokerMinutePoller(tokens, _angel_api)
+            if os.environ.get("NSEQL_FEED", "stream").lower() == "poll":
+                feed = poller                                            # operator opt-out: candle polling only
+            else:                                                        # 2026-12-03: getCandleData refused 50% of requests;
+                from nseql.screening.stream import HybridMinuteFeed, SmartStream   # push ticks, polling only as fallback
+                feed = HybridMinuteFeed(SmartStream(tokens, _angel_api()), poller)
+            sch = MinuteScheduler(root, syms, None, feed=feed, kill=st.kill, mode="live",
                                   calendar=_calendar(), live_from=live_from, experiments_dir=st.exp_dir, portfolio=PortfolioRules.live(start_cash))
             if first:
                 lf.write_text(json.dumps({"live_from": live_from, "symbols": syms, "not_found": missing, "capital": capital, "account": name,

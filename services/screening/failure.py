@@ -444,7 +444,8 @@ def evaluate(account, ledger, *, integrity_report: dict | None = None, data_qual
     system = [{"id": "E1_lookahead", "text": FAILURE_CRITERIA["system"]["E1_lookahead"]["text"], "breached": "S1" in active},
               {"id": "E2_ledger", "text": FAILURE_CRITERIA["system"]["E2_ledger"]["text"], "breached": "S2" in active},
               {"id": "E3_financial_record", "text": FAILURE_CRITERIA["system"]["E3_financial_record"]["text"], "breached": "S5" in active},
-              {"id": "E4_data_integrity", "text": scrit["text"], "value": {"catch_up_share": round(cu, 3), "refused": refused},
+              {"id": "E4_data_integrity", "text": scrit["text"], "value": {"catch_up_share": round(cu, 3), "refused": refused,
+                         "of_which_outage_backlog": (data_quality or {}).get("outage_backlog"), "of_which_late_data": (data_quality or {}).get("late_data")},
                "session": (data_quality or {}).get("day"),
                "breached": bool(data_quality) and bool(frozen_at) and (data_quality or {}).get("day", "") > frozen_at[:10]   # prospective only
                and (cu > scrit["catch_up_share"] or refused > scrit["refused"])}]
