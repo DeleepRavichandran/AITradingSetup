@@ -164,14 +164,21 @@ def test_checkpoint_from_another_execution_model_is_refused(stream, tmp_path):
 
 def test_checkpoint_works_where_fsync_needs_a_writable_handle(stream, tmp_path, monkeypatch):
     """Windows refuses fsync on a read-only file descriptor; the checkpoint must not depend on that."""
-    import fcntl
     import os as _os
     real = _os.fsync
+    handles = {}
+
+    def tracked_open(*args, **kwargs):
+        handle = open(*args, **kwargs)
+        handles[handle.fileno()] = handle
+        return handle
 
     def strict(fd):
-        if fcntl.fcntl(fd, fcntl.F_GETFL) & _os.O_ACCMODE == _os.O_RDONLY:
+        handle = handles.get(fd)
+        if handle is None or handle.closed or not handle.writable():
             raise OSError(9, "Bad file descriptor (simulated Windows fsync on a read-only handle)")
         return real(fd)
+    monkeypatch.setattr("nseql.screening.scheduler.open", tracked_open, raising=False)
     monkeypatch.setattr("nseql.screening.scheduler.os.fsync", strict)
     a = _drive(tmp_path, stream, symbols(40), upto=40)
     a.checkpoint()
