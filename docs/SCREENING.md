@@ -1,5 +1,11 @@
 # One-minute screening loop
 
+## Paper execution 2.2
+
+Forward paper orders use the clock after the inputs have arrived and the strategy has evaluated them. The ledger records the decision time and the earliest eligible end-stamped fill candle. A slow poll can put a decision into catch-up. New buys then fail the existing lateness check, while protective exits can wait for a subsequent tradable price. A halt cancels working buys during catch-up. A working intraday exit stays visible on the Screening page through restarts and partial fills. If a session ends before an intraday position gets its square-off signal, the next observed session requests that exit.
+
+For ordinary NSE cash sessions from 3 August through 6 December 2026, a candle ending after 15:15 can overlap closing-auction order entry. The paper simulator can match a continuous fill during that window only when the session calendar contains a complete, dated list of closing-auction securities and excludes the symbol. Supply such a list under `closing_auction_symbols` in the existing calendar JSON, keyed by ISO session date. Without that date's list, affected orders wait. From 7 December the continuous session extends to 15:30. Auction matching is unmodelled. [Original NSE schedule](https://betanseapi.nseindia.com/static/products-services/closing-auction-session) · [NSE changes effective 7 December](https://nsearchives.nseindia.com/web/mediaattachment/2026-11/FAQs_for_CM_and_FO_FOR_CAS_2.0_20261109152618.pdf)
+
 `nseql.screening` (in `services/screening/`) is the first working slice of the multi-horizon
 platform. It is a central scheduler that runs a cycle after every minute of the trading session. Each
 cycle updates one shared feature pipeline, evaluates the eligible configurations among up to 50,000,

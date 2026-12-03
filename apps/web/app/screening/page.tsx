@@ -76,6 +76,10 @@ function Screening() {
       {started && <>
         <DataSource d={s.data_source} />
         <Banner tone="info">Live trading is off; every order on this page is simulated. Feed: {s.feed}{s.feed_status ? ` (${s.feed_status})` : ""}.</Banner>
+        {s.pending_exits?.length > 0 && <Banner tone="warn"><strong>Paper exits awaiting a fill</strong>
+          <ul>{s.pending_exits.map((x: {config_id: string; symbol: string; remaining_qty: number | null; decided_at: string}) =>
+            <li key={x.config_id}>{x.symbol}{x.remaining_qty != null ? ` · ${x.remaining_qty} shares` : ""} · requested {x.decided_at.replace("T", " ")} IST</li>)}</ul>
+        </Banner>}
         {o && <Card title="Loop overview">
           <div className="stats" style={{ marginBottom: 10 }}>
             <Stat k="Evaluated last cycle" v={num(o.configurations.evaluated_last_cycle, 0)} h={`of ${num(o.configurations.registered, 0)} registered`} />

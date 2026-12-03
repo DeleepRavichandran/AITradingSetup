@@ -1150,7 +1150,7 @@ def create_app() -> FastAPI:
             if rows:
                 ch.ingest([{"symbol": r[0], "ts": pd.Timestamp(r[1]), "open": r[2], "high": r[3], "low": r[4], "close": r[5], "volume": r[6]}
                            for r in rows], source="incumbent's stored bars (opening range)")
-                ch.run_cycle(pd.Timestamp(now))
+                ch.run_cycle()
         sch.followers.append(ch)
         screening["challenger"] = (ch, cm)
         _register(ch, {"root": str(croot), "mode": "live", "account": croot.name, "challenger": CHALLENGER_VERSION}, activate=False)

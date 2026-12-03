@@ -114,8 +114,10 @@ LIVE_RULES_VERSION = "1.4"
 
 # Execution assumptions (review of 1376b45, 2026-11-25). A ledger produced under an earlier version keeps its rows; the
 # ledger audit flags it for recomputation (results are not comparable across versions).
-EXECUTION_VERSION = "2.1"
+EXECUTION_VERSION = "2.2"
 EXECUTION_CHANGES = {
+    "2.2": ["Forward orders use the post-ingest decision time and wait for an eligible continuous-trading open.",
+            "Working intraday buys expire across sessions. Pending exits and missed intraday square-offs survive restart."],
     "2.1": ["causal fills: a decision is made after its candle closes (up to 55 s later, measured per minute), so the next "
             "candle's OPEN (the first price at the very second the decision candle closed) was not obtainable. Orders now fill "
             "at the open of the candle after that: the first price observed after the decision was completed and the order "
@@ -139,12 +141,15 @@ class Executor:
     """Owns the order and cash state; mutates the engine's position arrays."""
 
     STATE = ("pend_qty", "pend_req", "pend_ttl", "ord_val", "ord_brk", "ord_ch", "ord_fill", "ord_cost", "ord_res", "ord_real", "ord_last",
-             "ord_basis", "cfg_day_n")
+             "ord_basis", "cfg_day_n", "overdue_intraday")
     SYM_STATE = ("sym_exit", "sym_day_n")                    # per symbol: minute of the last exit, entries today
     NO_EXIT = -(10 ** 12)
 
     def __init__(self, eng, cfg: ExecConfig | None, rules: PortfolioRules | None, alloc_cfg: AllocatorConfig | None = None):
         self.e, self.cfg, self.rules = eng, cfg, rules
+        self.submission_gate = None  # supplied only while the scheduler is evaluating one minute
+        self.recovery_execution = False
+        self.continuous_fill_symbols: set[str] | None = None
         if rules and rules.allocation not in ("ranked", "first_come"):
             raise ValueError(f"unknown allocation {rules.allocation!r}")
         n = len(eng.reg)
@@ -180,6 +185,7 @@ class Executor:
     def new_day(self, ts: pd.Timestamp) -> None:
         d = ts.toordinal()
         if d != self.day:
+            self.overdue_intraday[:] = (self.e.qty > 0) & self.e.reg.intraday
             self.day, self.day_start, self.halted_day = d, self.equity(), False
             self.day_entries = 0
             self.sym_day_n[:] = 0
@@ -222,6 +228,8 @@ class Executor:
         allow=False refuses new orders. With reduce_only (the kill switch) exits are still accepted: they only reduce
         exposure, and a protective stop must not be switched off by a halt. Working buys are cancelled in fill(),
         BEFORE the next bar is matched (see `block`)."""
+        if self.submission_gate is not None:
+            allow, block_reason, reduce_only = self.submission_gate()
         e, r, out = self.e, self.e.reg, []
         if not allow:
             keep = [i for i in actionable if reduce_only and decisions[i] != "BUY"]
@@ -457,8 +465,15 @@ class Executor:
                 i = int(i)
                 done.append(self._close_order(i, "partial" if self.ord_fill[i] > 0 else "cancelled", f"{why}: rest of the buy cancelled before the next bar"))
         em = int(ts.value // 60_000_000_000)
+        if self.recovery_execution:
+            stale_buys = (e.pend == 1) & r.intraday & (e.pend_key < self.e.epoch_min(ts.normalize()))
+            for i in np.flatnonzero(stale_buys):
+                done.append(self._close_order(int(i), "partial" if self.ord_fill[i] else "cancelled",
+                                              "entry expired before the next session"))
         delay = self.cfg.delay_bars if self.cfg else 0
         nb = getattr(e, "pend_nb", None)
+        if self.continuous_fill_symbols is not None:
+            has_bar = has_bar & np.array([s in self.continuous_fill_symbols for s in r.symbols], dtype=bool)
         idx = np.flatnonzero((e.pend != 0) & has_bar[r.sym] & (e.pend_key < em - delay) & ((nb <= em) if nb is not None else True))
         if not len(idx):
             return fills, self._expire(ts, done)
@@ -592,6 +607,7 @@ class Executor:
             self.cash += val - ch.total
             self.sym_exit[r.sym[i]] = int(ts.value // 60_000_000_000)
             if e.qty[i] == 0:
+                self.overdue_intraday[i] = 0
                 e.pos[i], e.entry_px[i], e.entry_ch[i], e.stop_px[i] = 0, 0.0, 0, 0.0
         self.ord_last[i] = int(ts.value // 60_000_000_000)
         return {"config": i, "side": "BUY" if side > 0 else "SELL", "decided": int(e.pend_key[i]), "ts": ts, "qty": q, "price": px,

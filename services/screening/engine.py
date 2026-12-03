@@ -125,7 +125,7 @@ class ScreeningEngine:
             stale[idx] = ~fe.updated[tf][r.sym[idx]]
         open_pos = (self.pos == 1) & has_bar[r.sym]
         stop_hit = open_pos & (fe.last_low[r.sym] <= self.stop_px)
-        sq_off = open_pos & r.intraday & (m >= SQUARE_OFF_MIN)
+        sq_off = open_pos & r.intraday & ((m >= SQUARE_OFF_MIN) | (self.x.recovery_execution & (self.x.overdue_intraday != 0)))
         eligible = rule | stop_hit | sq_off
         busy = eligible & (self.pend != 0)
         eligible &= self.pend == 0

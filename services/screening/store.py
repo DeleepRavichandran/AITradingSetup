@@ -131,6 +131,7 @@ class ScreeningStore:
                                 ("signals", "alloc_status", "TEXT"), ("signals", "alloc_reason", "TEXT"), ("signals", "alloc_score", "REAL"),
                                 ("cycles", "equity_inr", "REAL"), ("cycles", "cash_inr", "REAL"), ("cycles", "halted", "INTEGER"),
                                 ("cycles", "decided_at", "TEXT"), ("cycles", "arrived_at", "REAL"), ("cycles", "earliest_fill", "TEXT"),
+                                ("cycles", "paper_killed", "INTEGER"), ("cycles", "paper_continuous", "TEXT"),
                                 ("journal", "price_action", "TEXT")):
             cols = {r[1] for r in self.db.execute(f"PRAGMA table_info({table})")}
             if col not in cols:                                  # runs created before these columns existed
@@ -291,10 +292,22 @@ class ScreeningStore:
         return [r[0] for r in self.db.execute(q, (upto, after) if after else (upto,))]
 
     @_locked
+    def decision_record(self, minute: str):
+        """A committed decision is replayed with its original timing and halt state."""
+        return self.db.execute("SELECT decided_at, earliest_fill, paper_killed, paper_continuous FROM cycles "
+                               "WHERE minute = ? AND status = 'processed'", (minute,)).fetchone()
+
     def decided_at(self, minute: str) -> str | None:
-        """When this minute was first decided (a restart replays it with the same time, so it decides the same way)."""
-        r = self.db.execute("SELECT decided_at FROM cycles WHERE minute = ? AND status = 'processed'", (minute,)).fetchone()
-        return r[0] if r else None
+        row = self.decision_record(minute)
+        return row["decided_at"] if row is not None else None
+
+    def pending_exits(self) -> list[dict]:
+        """Durable working quantities, including while the engine is restoring its checkpoint."""
+        return [dict(row) for row in self.reader().execute(
+            "SELECT o.config_id, o.symbol, o.horizon, o.decided_at, "
+            "o.requested_qty - COALESCE((SELECT SUM(f.qty) FROM paper_fills f WHERE f.order_key=o.order_key),0) AS remaining_qty "
+            "FROM paper_orders o WHERE o.side='SELL' AND o.status='pending' ORDER BY o.decided_at, o.config_id"
+        )]
 
     def arrived_at(self, ts: str) -> float | None:
         return self.db.execute("SELECT MAX(received_at) FROM events WHERE ts = ? AND late = 0", (ts,)).fetchone()[0]
@@ -309,15 +322,15 @@ class ScreeningStore:
         """orders: (order_key, config_id, symbol, side, horizon, decided_at, status, requested_qty, reason)
         fills: (fill_key, order_key, config_id, symbol, side, ts, qty, price, charges_paise, realized_paise)
         done: (status, last_fill_ts, filled_qty, avg_price, product, charges_paise, realized_paise, reason, order_key)"""
-        cycle = {"equity_inr": None, "cash_inr": None, "halted": None, "decided_at": None, "arrived_at": None, "earliest_fill": None, **cycle}
+        cycle = {"equity_inr": None, "cash_inr": None, "halted": None, "decided_at": None, "arrived_at": None, "earliest_fill": None, "paper_killed": None, "paper_continuous": None, **cycle}
         cur = self.db.cursor()
         cur.execute("BEGIN")
         try:
             cur.execute("INSERT OR IGNORE INTO cycles (minute, processed_at, latency_ms, lag_s, mode, status, symbols_with_data, symbols_expected, "
                         "closed, eligible, evaluated, skipped_pending, stale_skips, counts, fills, equity_inr, cash_inr, halted, decided_at, arrived_at, "
-                        "earliest_fill) VALUES "
+                        "earliest_fill, paper_killed, paper_continuous) VALUES "
                         "(:minute,:processed_at,:latency_ms,:lag_s,:mode,:status,:symbols_with_data,:symbols_expected,:closed,:eligible,"
-                        ":evaluated,:skipped_pending,:stale_skips,:counts,:fills,:equity_inr,:cash_inr,:halted,:decided_at,:arrived_at,:earliest_fill)", cycle)
+                        ":evaluated,:skipped_pending,:stale_skips,:counts,:fills,:equity_inr,:cash_inr,:halted,:decided_at,:arrived_at,:earliest_fill,:paper_killed,:paper_continuous)", cycle)
             cur.executemany("INSERT OR IGNORE INTO signals (config_id, bar_ts, horizon, symbol, decision, price, reason, alloc_status, alloc_reason, "
                             "alloc_score) VALUES (?,?,?,?,?,?,?,?,?,?)", signals)
             cur.executemany("INSERT OR IGNORE INTO paper_orders (order_key, config_id, symbol, side, horizon, decided_at, status, requested_qty, reason) "

@@ -37,17 +37,39 @@ class TradingCalendar:
     years: set[int] = field(default_factory=set)          # calendar years the holiday list is complete for
     names: dict[date, str] = field(default_factory=dict)
 
+    # Complete NSE closing-auction rosters by session date; an absent date means eligibility is unknown.
+    closing_auction_symbols: dict[date, set[str]] = field(default_factory=dict)
+
+    def paper_continuous_symbols(self, bar_end, symbols):
+        """Allowed continuous OHLC fills for end-stamped cash bars. None means all symbols.
+
+        NSE/CMTR/74466: from Aug 3 eligible cash stocks leave continuous trading at 15:15.
+        NSE/CMTR/77355: from Dec 7 continuous trading again lasts until 15:30.
+        Without a dated roster, the shared continuous window is the only certain window.
+        """
+        d = bar_end.date()
+        if date(2026, 8, 3) <= d < date(2026, 12, 7) and time(15, 15) < bar_end.time() <= SESSION_CLOSE:
+            roster = self.closing_auction_symbols.get(d)
+            return set() if roster is None else set(symbols).difference(roster)
+        return None
+
     @staticmethod
     def from_file(path: str | Path) -> "TradingCalendar":
         raw = json.loads(Path(path).read_text())
         hol = {date.fromisoformat(d) for d in raw["holidays"]}
         years = set(raw.get("years") or {d.year for d in hol})
         names = {date.fromisoformat(k): v for k, v in (raw.get("names") or {}).items()}
-        return TradingCalendar(hol, raw.get("source", str(path)), years, names)
+        rosters = {}
+        for session, symbols in raw.get("closing_auction_symbols", {}).items():
+            if not isinstance(symbols, list) or any(not isinstance(s, str) or not s.strip() for s in symbols):
+                raise ValueError(f"closing_auction_symbols[{session}] must be a list of security symbols")
+            rosters[date.fromisoformat(session)] = {s.strip().upper() for s in symbols}
+        return TradingCalendar(hol, raw.get("source", str(path)), years, names, rosters)
 
     def to_file(self, path: str | Path) -> None:
         Path(path).write_text(json.dumps({"source": self.source, "years": sorted(self.years),
                                           "holidays": sorted(d.isoformat() for d in self.holidays),
+                                          "closing_auction_symbols": {k.isoformat(): sorted(v) for k, v in sorted(self.closing_auction_symbols.items())},
                                           "names": {k.isoformat(): v for k, v in sorted(self.names.items())}}, indent=1))
 
     def covers(self, d: date) -> bool:
@@ -59,7 +81,8 @@ class TradingCalendar:
         keep = {d for d in self.holidays if d.year not in other.years}
         names = {d: n for d, n in self.names.items() if d.year not in other.years} | other.names
         src = other.source if not self.years - other.years else f"{self.source}; {other.source}"
-        return TradingCalendar(keep | other.holidays, src, self.years | other.years, names)
+        return TradingCalendar(keep | other.holidays, src, self.years | other.years, names,
+                               self.closing_auction_symbols | other.closing_auction_symbols)
 
     def is_session(self, d: date) -> bool:
         return d.weekday() < 5 and d not in self.holidays

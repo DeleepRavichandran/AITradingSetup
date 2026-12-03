@@ -143,7 +143,7 @@ class ChallengerEngine(ScreeningEngine):
         # 3. exits: stop on the 1-minute low, square-off from 15:15
         open_pos = (self.pos == 1) & has_bar[r.sym] & (self.pend == 0)
         stop_hit = open_pos & (fe.last_low[r.sym] <= self.stop_px)
-        sq_off = open_pos & (m >= cfg.square_off_minute)
+        sq_off = open_pos & ((m >= cfg.square_off_minute) | (self.x.recovery_execution & (self.x.overdue_intraday != 0)))
         dec[stop_hit | sq_off] = D["EXIT"]
         reason[stop_hit | sq_off] = np.where(stop_hit[stop_hit | sq_off], 1, 2)
         # 4. entries: first completed 5-minute close above the OR high, with breadth

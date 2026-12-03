@@ -202,6 +202,9 @@ class MinuteScheduler:
         """retry=True: a second look within the same minute (live loop), polling only symbols still missing the newest bar.
         hold=True (live loop, when another attempt will follow): leave the newest minute unprocessed while under 90% of the
         watchlist has its candle and it is under 45 s old."""
+        # An explicit time drives deterministic historical simulations. The live loop and its followers
+        # sample their clock again after polling and when orders are submitted.
+        decision_clock = self.clock if now is None and self.mode == "live" else None
         now = pd.Timestamp(now if now is not None else self.clock())
         with self.lock:
             need = now.floor("min") if retry else None
@@ -236,7 +239,7 @@ class MinuteScheduler:
                 self.store.record({"minute": g, "processed_at": time.time(), "latency_ms": 0.0, "lag_s": None, "mode": self.mode,
                                    "status": "no_data", "symbols_with_data": 0, "symbols_expected": len(self.reg.symbols), "closed": "[]",
                                    "eligible": 0, "evaluated": 0, "skipped_pending": 0, "stale_skips": 0, "counts": "{}", "fills": 0}, [], [], [])
-            done = [self._process(m, now) for m in minutes]
+            done = [self._process(m, now, decision_clock) for m in minutes]
             if done and self._since_ckpt:
                 last = pd.Timestamp(minutes[-1])
                 if self._since_ckpt >= self.checkpoint_every or (last.hour * 60 + last.minute - SESSION_OPEN_MIN) >= SESSION_MINUTES:
@@ -259,7 +262,7 @@ class MinuteScheduler:
             for f in self.followers:                    # same events to every follower, even if it declines to trade
                 try:
                     f.ingest(fetched, getattr(self.feed, "label", "feed"))
-                    f.run_cycle(now, retry=retry, hold=hold)
+                    f.run_cycle(None if decision_clock else now, retry=retry, hold=hold)
                 except Exception as e:      # noqa: BLE001 - a follower must never stop the incumbent
                     print(f"[screening] follower {f.root.name} cycle error: {type(e).__name__}: {e}", flush=True)
             self.last_cycle = {"at": str(now), "ingested": got, "processed": len(done), "gaps": len(gaps),
@@ -282,7 +285,7 @@ class MinuteScheduler:
             day += pd.Timedelta(days=1)
         return out
 
-    def _process(self, minute: str, now: pd.Timestamp) -> dict:
+    def _process(self, minute: str, now: pd.Timestamp, decision_clock=None) -> dict:
         rows = self.store.bars_at(minute)
         r = self.reg
         known = [x for x in rows if x["symbol"] in self.engine.fe.index]
@@ -291,32 +294,67 @@ class MinuteScheduler:
         warm = self.live_from is not None and minute < self.live_from
         if self.engine.x.rules is not None and self.engine.x.rules.max_entries_day:
             self.engine.x.extra_entries = approved_extra(self.experiments_dir, minute[:10], self.root.name)
-        # forward-data integrity: a live decision must be made before its fill bar (the next minute) has closed. A minute
-        # processed later than that (outage, restart, a whole session delivered late) is CATCH-UP: indicators are rebuilt,
-        # but its decisions are retrospective and never become orders. A restart reuses the recorded decision time.
-        decided = pd.Timestamp(self.store.decided_at(minute) or now)
-        lag_dec = (decided - pd.Timestamp(minute)).total_seconds()
-        catch_up = self.mode == "live" and not warm and lag_dec > self.max_decision_lag_s
-        killed = self.kill is not None and self.kill.engaged
-        allow = not killed and not warm and not catch_up
-        why = ("warm-up history (before live start)" if warm else
-               f"catch-up: decided {lag_dec:.0f} s after the candle closed (retrospective; not traded)" if catch_up else "kill switch engaged")
-        if self.engine.x.rules is not None and self.engine.x.rules.uncertainty_gates and not warm:
-            from nseql.screening.uncertainty_gates import gate_context
-            self.engine.x.gate_ctx = gate_context(self.store.db, minute, lag_dec, len(known), len(self.reg.symbols), catch_up,
-                                                  self._vol_cache)
+        stamp = pd.Timestamp(minute)
+        prior = self.store.decision_record(minute)
+        legacy = prior is not None and prior["paper_killed"] is None
+        causal = self.mode == "live" and not warm and not legacy
+        killed = bool(prior["paper_killed"]) if prior is not None and not legacy else bool(self.kill and self.kill.engaged)
+        decided = pd.Timestamp(prior["decided_at"]) if prior is not None and prior["decided_at"] else now
+        arrived = self.store.arrived_at(minute)
+        if causal and prior is None and decision_clock and arrived is not None:
+            decided = max(decided, pd.Timestamp(arrived, unit="s", tz="UTC").tz_convert(IST).tz_localize(None))
+        catch_up = self.mode == "live" and not warm and (decided - stamp).total_seconds() > self.max_decision_lag_s
+        sampled = False
+
+        def submission_gate():
+            nonlocal decided, catch_up, sampled
+            sampled = True
+            if causal and prior is None and decision_clock:
+                decided = max(decided, pd.Timestamp(decision_clock()))
+            lag = (decided - stamp).total_seconds()
+            catch_up = self.mode == "live" and not warm and lag > self.max_decision_lag_s
+            if self.engine.x.rules is not None and self.engine.x.rules.uncertainty_gates and not warm:
+                from nseql.screening.uncertainty_gates import gate_context
+                self.engine.x.gate_ctx = gate_context(self.store.db, minute, lag, len(known), len(r.symbols),
+                                                      catch_up, self._vol_cache)
+            if warm:
+                return False, "warm-up history (before live start)", False
+            if catch_up and not (killed and legacy):
+                return False, f"catch-up: decided {lag:.0f} s after the candle closed (no new buys)", True
+            return not killed and not catch_up, "kill switch engaged", killed and not (legacy and catch_up)
+
         from nseql.screening import journal as jn
         snap = {k: np.array(v, copy=True) for k, v in self.engine.state().items()}   # restored if the ledger write fails
         ctx = jn.context(self.engine)                    # market state known at decision time (before this minute's bar)
         t0 = time.perf_counter()
-        # catch-up: exits stay possible (a stop must not wait for the feed), filling only on a bar that OPENS after the
-        # real decision time: minute stamp >= ceil(decision) + 1 (bars are stamped at their end)
-        nb = None
-        if catch_up and not killed:
-            why = f"catch-up: decided {lag_dec:.0f} s after the candle closed (retrospective; no new buys, exits fill after the decision)"
-            nb = int(np.ceil(decided.value / 60_000_000_000)) + 1
-        res = self.engine.step(pd.Timestamp(minute), sy, *cols, allow_orders=allow, block_reason=why,
-                               reduce_only=killed and not warm and not catch_up, exit_not_before=nb)
+        continuous = None
+        if not legacy and self.engine.x.cfg is not None:
+            if prior is None:
+                continuous = self.calendar.paper_continuous_symbols(stamp, r.symbols)
+            elif prior["paper_continuous"] is not None:
+                continuous = set(json.loads(prior["paper_continuous"]))
+        self.engine.x.recovery_execution = not legacy and self.engine.x.cfg is not None
+        self.engine.x.continuous_fill_symbols = continuous
+        legacy_floor = self.engine.epoch_min(decided.ceil("min")) + 1 if legacy and catch_up and not killed else None
+        self.engine.x.submission_gate = submission_gate
+        try:
+            res = self.engine.step(stamp, sy, *cols, allow_orders=not (killed or warm), block_reason="kill switch engaged",
+                                   reduce_only=killed and not warm and not (legacy and catch_up), exit_not_before=legacy_floor)
+        finally:
+            self.engine.x.submission_gate = None
+        if not sampled:  # e.g. a challenger minute without actionable signals
+            submission_gate()
+        earliest = stamp + pd.Timedelta(minutes=1 + (self.engine.x.cfg.delay_bars if self.engine.x.cfg else 0))
+        if causal:
+            if prior is not None:
+                earliest = pd.Timestamp(prior["earliest_fill"])
+            else:
+                submitted = max(decided, pd.Timestamp(decision_clock())) if decision_clock else decided
+                # An opening print at the very same instant has no provable event ordering.
+                earliest = max(earliest, submitted.floor("min") + pd.Timedelta(minutes=2))
+            for order in res.orders:
+                if order.get("status") == "pending":
+                    self.engine.pend_nb[order["config"]] = self.engine.epoch_min(earliest)
         lat = (time.perf_counter() - t0) * 1000
         if res.status == "duplicate":
             return {"minute": minute, "status": "duplicate", "latency_ms": lat}
@@ -343,8 +381,9 @@ class MinuteScheduler:
         lag = (now - pd.Timestamp(minute)).total_seconds() + lat / 1000
         cyc = {"minute": minute, "processed_at": time.time(), "latency_ms": round(lat, 3), "lag_s": round(lag, 3), "mode": "warmup" if warm else "catch-up" if catch_up else self.mode,
                "decided_at": _iso(decided) if decided.second == 0 and decided.microsecond == 0 else decided.isoformat(),
-               "arrived_at": self.store.arrived_at(minute),
-               "earliest_fill": _iso(pd.Timestamp(minute) + pd.Timedelta(minutes=1 + (self.engine.x.cfg.delay_bars if self.engine.x.cfg else 0))),
+               "arrived_at": arrived, "paper_killed": int(killed),
+               "paper_continuous": json.dumps(sorted(continuous)) if continuous is not None else None,
+               "earliest_fill": _iso(earliest),
                "status": "processed", "symbols_with_data": res.symbols_with_data, "symbols_expected": len(r.symbols),
                "closed": json.dumps(res.closed), "eligible": res.eligible, "evaluated": res.evaluated, "skipped_pending": res.skipped_pending,
                "stale_skips": res.stale_skips, "counts": json.dumps(res.counts), "fills": len(fills),
@@ -393,7 +432,7 @@ class MinuteScheduler:
                     while True:
                         more = (now + timedelta(seconds=self.retry_every_s) - nxt).total_seconds() + self.grace <= self.retry_until_s
                         try:
-                            self.run_cycle(now, retry=retry, hold=more)
+                            self.run_cycle(retry=retry, hold=more)
                         except Exception as e:          # keep the clock alive; the error is visible in status()
                             self.last_cycle = {"at": str(now), "error": f"{type(e).__name__}: {e}"}
                             print(f"[screening] {now:%Y-%m-%d %H:%M:%S} cycle error: {type(e).__name__}: {e}", flush=True)   # visible in api.log
@@ -433,5 +472,5 @@ class MinuteScheduler:
                 "running": self._thread is not None and self._thread.is_alive(), "registered": len(self.reg), "symbols": len(self.reg.symbols),
                 "watermark": self.watermark, "last_cycle": self.last_cycle, "overruns": self.overruns, "recovery": self.recovery,
                 "startup_seconds": self.startup_seconds, "paper_orders_enabled": not (self.kill is not None and self.kill.engaged),
-                "portfolio": self.engine.x.snapshot(),
+                "pending_exits": self.store.pending_exits(), "portfolio": self.engine.x.snapshot(),
                 "live_trading": False, **self.store.counts()}

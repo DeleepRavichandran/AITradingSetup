@@ -74,6 +74,23 @@ before(async () => {
 });
 after(async () => { await browser?.close(); server?.kill(); });
 
+describe("Paper exit recovery", () => {
+  test("shows outstanding quantities from the durable ledger on reload", async () => {
+    const { page, ctx } = await open("/screening", { override: {
+      "/screening/status": fx => ({ ...fx["/screening/status"](), pending_exits: [
+        { config_id: "tcs", symbol: "TCS", remaining_qty: 3, decided_at: "2026-12-03T15:15:00" },
+        { config_id: "lt", symbol: "LT", remaining_qty: 2, decided_at: "2026-12-03T15:15:00" },
+      ] }),
+    } });
+    try {
+      await page.getByText("Paper exits awaiting a fill").waitFor();
+      await page.reload();
+      await page.getByText("TCS · 3 shares · requested 2026-12-03 15:15:00 IST").waitFor();
+      await page.getByText("LT · 2 shares · requested 2026-12-03 15:15:00 IST").waitFor();
+    } finally { await ctx.close(); }
+  });
+});
+
 describe("Performance and learning calendar", () => {
   test("account/date drilldown, recorded subtotal and missing coverage at desktop and mobile widths", async () => {
     for (const width of [1440, 390]) {

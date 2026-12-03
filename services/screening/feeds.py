@@ -122,7 +122,8 @@ class BrokerMinutePoller:
 def warm_up(sch, api, tokens: list[dict], days: int = 5, now: datetime | None = None, progress=print) -> dict:
     """Load the last `days` calendar days of 1-minute history into the scheduler so indicators are ready.
     Paper orders stay off for these minutes (the scheduler's `live_from`), so nothing is traded on the past."""
-    now = pd.Timestamp(now or datetime.now())
+    live_clock = now is None and sch.mode == "live"
+    now = pd.Timestamp(now if now is not None else sch.clock())
     start = (now - pd.Timedelta(days=days)).normalize() + pd.Timedelta(hours=9, minutes=15)
     bars, failed = [], []
     for t in tokens:
@@ -136,6 +137,6 @@ def warm_up(sch, api, tokens: list[dict], days: int = 5, now: datetime | None = 
     got = sch.ingest(bars, source="warm-up history")
     minutes = sorted({b["ts"] for b in bars})
     if minutes:
-        sch.run_cycle(minutes[-1] + timedelta(seconds=sch.grace + 1))
+        sch.run_cycle(None if live_clock else minutes[-1] + timedelta(seconds=sch.grace + 1))
     progress(f"warm-up: {len(bars)} bars over {len(minutes)} minutes for {len(tokens) - len(failed)} symbols")
     return {"bars": len(bars), "minutes": len(minutes), "ingested": got, "failed": failed}
