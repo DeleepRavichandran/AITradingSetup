@@ -56,6 +56,8 @@ class MinuteResult:
 
 
 class ScreeningEngine:
+    square_off_minute = SQUARE_OFF_MIN
+
     def __init__(self, reg: Registry, exec_cfg: ExecConfig | None = None, portfolio: PortfolioRules | None = None, alloc_cfg=None):
         self.reg = reg
         self.fe = FeatureEngine(reg.symbols)
@@ -125,7 +127,7 @@ class ScreeningEngine:
             stale[idx] = ~fe.updated[tf][r.sym[idx]]
         open_pos = (self.pos == 1) & has_bar[r.sym]
         stop_hit = open_pos & (fe.last_low[r.sym] <= self.stop_px)
-        sq_off = open_pos & r.intraday & ((m >= SQUARE_OFF_MIN) | (self.x.recovery_execution & (self.x.overdue_intraday != 0)))
+        sq_off = open_pos & r.intraday & ((m >= self.square_off_minute) | (self.x.recovery_execution & (self.x.overdue_intraday != 0)))
         # A partially filled BUY must not keep adding shares while an observed stop is waiting.
         # Finish the BUY first. The normal exit path still enforces decision time and fill delay.
         self.x.cancel_partial_entries(stop_hit | sq_off, res.done)
