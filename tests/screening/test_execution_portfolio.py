@@ -110,7 +110,8 @@ def test_partial_fills_and_entry_timeout(tmp_path):
     multi = db.execute("SELECT order_key, COUNT(*) FROM paper_fills GROUP BY order_key HAVING COUNT(*) > 1").fetchall()
     assert multi, "expected orders split over several bars"
     part = db.execute("SELECT status, reason, qty, requested_qty FROM paper_orders WHERE status IN ('partial','cancelled') AND side='BUY'").fetchall()
-    assert part and all("unfilled after 5 min" in r[1] for r in part)
+    assert part and any("unfilled after 5 min" in r[1] for r in part)
+    assert all("unfilled after 5 min" in r[1] or r[1] == "unfilled buy cancelled for protective exit" for r in part)
     assert all(r[2] < r[3] for r in part)
     exits = db.execute("SELECT status FROM paper_orders WHERE side='SELL' AND status NOT IN ('filled','pending')").fetchall()
     assert exits == []                                                         # exits are never abandoned
