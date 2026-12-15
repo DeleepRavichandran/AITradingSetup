@@ -104,3 +104,33 @@ def test_outperformance_while_losing_or_while_flat_is_insufficient():
     assert "positive net result" in r["failed_checks"] and "above cash" in r["failed_checks"]
     row.update(candidate=result(0))
     assert "above cash" in E.assess([row] * 65, "historical replay")["failed_checks"]
+
+
+def test_persistent_rise_then_reversal_uses_completed_days_and_books_the_stop(tmp_path, capsys):
+    # Made-up deterministic tape. With one symbol and one opening entry per day,
+    # the ranked control repeatedly selects a trend family. No scores are injected.
+    days = pd.bdate_range("2026-01-05", periods=E.H.WARMUP + E.MIN_TRIPS + 4)
+    rows, last = [], 100.0
+    for day in days:
+        for k in range(1, 376):
+            ts = day + pd.Timedelta(minutes=555 + k)
+            # Reverse only after the last day's buy has had time to fill.
+            move = -0.2 if day == days[-1] and 60 < k <= 85 else 0.02
+            close = round(last + move, 2)
+            rows.append(dict(ts=ts, open=last, high=max(last, close), low=min(last, close),
+                             close=close, volume=100_000))
+            last = close
+    root = tmp_path / "reversal"
+    result = E.evaluate({"SYN000": pd.DataFrame(rows)}, root, str(days[-2].date()), "SYNTHETIC planted trend")
+    first, last = result["daily"]
+    assert first["prior_bps"] and first["candidate"]["closed"] > 0
+    assert first["candidate"]["return"] > 0
+    assert last["candidate"]["closed"] > 0 and last["candidate"]["losses"] > 0
+    assert result["accounts"]["candidate"]["unfinished_days"] == 0
+    assert result["status"] == "insufficient evidence"
+    fills = [json.loads(line) for line in (root / "candidate.jsonl").read_text().splitlines()]
+    assert sum(f["realized_paise"] for f in fills) == round(100 * result["accounts"]["candidate"]["net_inr"])
+    with capsys.disabled():
+        print("\nPlanted trend and reversal (mechanics only):",
+              [(r["day"], r["candidate"]["closed"], r["candidate"]["gains"], r["candidate"]["losses"])
+               for r in result["daily"]])
