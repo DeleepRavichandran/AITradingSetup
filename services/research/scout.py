@@ -28,6 +28,8 @@ import xml.etree.ElementTree as ET
 from datetime import datetime
 from typing import Callable
 
+from nseql.contracts.spec import StrategySpec
+
 ARXIV = "https://export.arxiv.org/api/query"
 OPENALEX = "https://api.openalex.org/works"
 USER_AGENT = "nseql-research-scout/1.0 (open research metadata; respects API rate limits)"
@@ -234,7 +236,7 @@ def card(src: dict, m: dict) -> dict:
 
 
 def to_spec(c: dict, src: dict) -> "StrategySpec | None":
-    from nseql.contracts.spec import Feature, StrategySpec
+    from nseql.contracts.spec import Feature
     m = c.get("rule_spec")
     if not m:
         return None
