@@ -114,8 +114,10 @@ LIVE_RULES_VERSION = "1.4"
 
 # Execution assumptions (review of 1376b45, 2026-11-25). A ledger produced under an earlier version keeps its rows; the
 # ledger audit flags it for recomputation (results are not comparable across versions).
-EXECUTION_VERSION = "2.2"
+EXECUTION_VERSION = "2.3"
 EXECUTION_CHANGES = {
+    "2.3": ["Carry exact remaining equity cost in paise across split entries and exits. "
+            "Cancel unfinished buys on protective stops or intraday square-off."],
     "2.2": ["Forward orders use the post-ingest decision time and wait for an eligible continuous-trading open.",
             "Working intraday buys expire across sessions. Pending exits and missed intraday square-offs survive restart."],
     "2.1": ["causal fills: a decision is made after its candle closes (up to 55 s later, measured per minute), so the next "
@@ -141,7 +143,7 @@ class Executor:
     """Owns the order and cash state; mutates the engine's position arrays."""
 
     STATE = ("pend_qty", "pend_req", "pend_ttl", "ord_val", "ord_brk", "ord_ch", "ord_fill", "ord_cost", "ord_res", "ord_real", "ord_last",
-             "ord_basis", "cfg_day_n", "overdue_intraday")
+             "ord_basis", "cfg_day_n", "overdue_intraday", "entry_basis")
     SYM_STATE = ("sym_exit", "sym_day_n")                    # per symbol: minute of the last exit, entries today
     NO_EXIT = -(10 ** 12)
 
@@ -556,6 +558,11 @@ class Executor:
             k = min(k - 1, int(max(min(left for left in room.values()), 0) // max(p, 1e-9))) if k > 1 else 0
         return k, (why if k < q else "")
 
+    def cancel_partial_entries(self, forced: np.ndarray, done: list[dict]) -> None:
+        """Release unfilled BUY reservations before submitting protective exits for the shares already held."""
+        for i in np.flatnonzero(forced & (self.e.pend == 1) & (self.e.qty > 0)):
+            done.append(self._close_order(int(i), "partial", "unfilled buy cancelled for protective exit"))
+
     def _expire(self, ts, done: list[dict]) -> list[dict]:
         """Count down unfinished entries; cancel the rest of any whose time is up."""
         e = self.e
@@ -585,6 +592,7 @@ class Executor:
         realized = 0
         if side > 0:
             old = int(e.qty[i])
+            self.entry_basis[i] += val
             e.entry_px[i] = (e.entry_px[i] * old + px * q) / (old + q)
             e.qty[i] = old + q
             e.entry_ch[i] += ch.total
@@ -599,9 +607,15 @@ class Executor:
         else:
             held = int(e.qty[i])
             alloc = int(e.entry_ch[i] * q // held) if q < held else int(e.entry_ch[i])
-            realized = int((to_paise(px) - to_paise(e.entry_px[i])) * q - alloc - ch.total)
+            # VWAP can contain fractions of a paisa. Rounding a per-share average before
+            # multiplying understates or overstates realized P&L. Allocate the exact remaining
+            # principal and let the last partial exit take the remainder, just like entry fees.
+            remaining = int(self.entry_basis[i]) or to_paise(e.entry_px[i] * held)
+            basis = remaining * q // held
+            self.entry_basis[i] = remaining - basis
+            realized = int(val - basis - alloc - ch.total)
             self.ord_real[i] += realized
-            self.ord_basis[i] += to_paise(e.entry_px[i]) * q
+            self.ord_basis[i] += basis
             e.qty[i] = held - q
             e.entry_ch[i] -= alloc
             self.cash += val - ch.total
@@ -665,6 +679,8 @@ class Executor:
         for k in self.STATE:
             v = st.get(f"x_{k}")
             setattr(self, k, np.array(v) if v is not None else np.zeros(len(self.e.reg), dtype=np.int64))   # older checkpoints
+        if "x_entry_basis" not in st:  # legacy checkpoint only has an unrounded VWAP and remaining quantity
+            self.entry_basis = np.floor(self.e.entry_px * self.e.qty * 100 + 0.5).astype(np.int64)
         for k in self.SYM_STATE:
             v = st.get(f"x_{k}")
             if v is not None:
