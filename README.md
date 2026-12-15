@@ -48,6 +48,60 @@ nseql context-test --dataset kite_2026             # does any context filter bea
 
 Paper-trade a screener pick: start a session with strategy `screened_config` and params `{"key": "<16-char key>"}`.
 
+## Check a paper strategy after costs
+
+Run these commands from an installed checkout. They use the local minute engine, never connect to a
+broker and never change the active portfolio. The existing live-feed simulator still has its original
+discount profile. The comparisons below explicitly select the Angel One equity scenario.
+
+```bash
+python -m nseql.screening.edge_check --fixture
+python -m nseql.screening.edge_check --dataset angel_minute
+```
+
+The first command checks the plumbing with generated bars. The second reads a previously imported
+one-minute dataset, verifies its files and uses the historical validation protocol. It registers the
+date boundaries if they are absent and excludes the dates used to design the paper rules from
+23 November 2026 onwards. A previously examined historical period remains exploratory. For a
+separate diagnostic, use a local paper ledger and specify the first evaluation date, for example
+
+```bash
+python -m nseql.screening.edge_check --ledger experiments/screening/live_angelone_100000_r2_v14/screening.sqlite --from-day 2026-12-01
+```
+
+Use a consistent copy of a closed ledger. The reader uses SQLite read-only mode and only on-time bars.
+This replay cannot reconstruct live poll delays. Supply at least six earlier sessions and one
+evaluation session. Use `--capital` for starting INR (default 100000) and `--out` for a new directory.
+The default output goes under `experiments/edge_check/`. The run records its assumptions in
+`manifest.json`, its daily results in `report.json`, and fills in one JSON-lines file per account.
+
+### How to read the result
+
+- The control follows the ranked intraday rules. The candidate may buy only when its rule family and
+  timeframe earned positive mean net returns across earlier active days even after dropping the best
+  day. It requires 20 completed trades over at least eight active days within the last 60 sessions.
+  The separate control keeps collecting evidence while the candidate waits. The candidate's own
+  established losses and a nonpositive score after estimated impact and portfolio penalties can veto
+  an entry. Those thresholds are research choices.
+- All accounts start evaluation with equal fresh capital and indicators warmed on the same five
+  sessions. All request square-off at 15:10 IST. The stress account doubles spread and impact and
+  adds one minute of fill delay. The paper model includes charges, tick rounding and participation
+  limits. Slippage is already in the net result. Daily drawdown uses closing equity.
+- The report compares paired daily returns with cash and the control. A historical result requires
+  at least 60 sessions and 100 closed candidate trades, positive net returns, positive lower 95%
+  block-bootstrap bounds against both references and under stress, and no worse closing drawdown
+  than the control. Missing sessions, thin coverage or overnight positions prevent qualification.
+  Include a complete holiday file in `experiments/holidays.json` to distinguish holidays from
+  missing weekdays. Synthetic, hand-selected and ledger runs are always diagnostic.
+- A passing replay only nominates the candidate for a separate forward paper test. Reusing a
+  dataset or trying many rules can inflate results. The watchlist can have survivorship bias.
+  Confirm costs against contract notes before interpreting any result. The [Angel One equity
+  tariff](https://www.angelone.in/support/charges-and-cashbacks/brokerage-charges) here is a
+  fixed scenario applied to every session, with a ₹5 minimum and ₹20 cap on 0.1% per executed
+  order. The separate [delivery DP charge](https://www.angelone.in/support/charges-and-cashbacks/dp-depository-participant-charges)
+  does not apply to this intraday comparison. Dated statutory assumptions are in
+  `packages/instruments/rules/charges_in.json`. Some historical rates remain unverified.
+
 ## What works today
 
 | Area | Status |
