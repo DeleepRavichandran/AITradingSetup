@@ -67,7 +67,7 @@ VARIANTS = {
     # trades, so "fund only qualified" is cash by construction; H1b keeps exploring at a quarter of the size)
     "H1b": {"label": "INC-L + quarter size until qualified (hold most of the cash, keep learning)", "rules": {"explore_fraction": 0.25}},
 }
-STRESS = {"slippage x2": {"half_spread_bps": 10.0, "impact_bps": 50.0}, "one-bar delay": {"delay_bars": 1}}
+STRESS = {"slippage x2": {"half_spread_bps": 10.0, "impact_bps": 50.0}, "one-bar delay": {"delay_bars": ExecConfig().delay_bars + 1}}
 
 
 def dataset_days(path: Path) -> list[str]:
@@ -263,6 +263,8 @@ def run(root: Path, workers: int = 3, iteration: int = 1, reuse: Path | None = N
     root.mkdir(parents=True, exist_ok=True)
     cal = calendar(iteration, dataset)
     K = f"dataset:{Path(dataset).resolve()}" if dataset is not None else "edge"      # the data the candidates are judged on
+    # K may contain a drive letter, colon and separators on Windows. Keep it in metadata only.
+    data_folder = "dataset-" + sha(K)[:16] if dataset is not None else K
     log = root / "variants.jsonl"                                             # every variant tried, kept or discarded
     tried = lambda rec: log.open("a").write(json.dumps(rec, default=str) + "\n")
     pre = cal["development"] + cal["validation"]
@@ -275,7 +277,7 @@ def run(root: Path, workers: int = 3, iteration: int = 1, reuse: Path | None = N
             r = json.loads(f.read_text())
             if r["variant"] in names:
                 res[(r["data"], r["variant"])] = r
-    jobs = [(root / "phase1" / K / n, K, pre, n, spec(n)) for n in names if (K, n) not in res]
+    jobs = [(root / "phase1" / data_folder / n, K, pre, n, spec(n)) for n in names if (K, n) not in res]
     with ProcessPoolExecutor(workers) as ex:
         res.update({(r["data"], r["variant"]): r for r in ex.map(run_variant, jobs)})
     base = res[(K, "INC-L")]
@@ -314,13 +316,13 @@ def run(root: Path, workers: int = 3, iteration: int = 1, reuse: Path | None = N
 
     # 3. open the holdout once: every compared account runs the full calendar (indicators and evidence carry through)
     full = cal["all"]
-    jobs = [(root / "phase2" / K / n, K, full, n, spec(n)) for n in ("INC-L", "INC-F", "CH-0")]
+    jobs = [(root / "phase2" / data_folder / n, K, full, n, spec(n)) for n in ("INC-L", "INC-F", "CH-0")]
     if final["name"] != "CH-0":
-        jobs.append((root / "phase2" / K / "FINAL", K, full, final["name"], final["spec"]))
+        jobs.append((root / "phase2" / data_folder / "FINAL", K, full, final["name"], final["spec"]))
     jobs += [(root / "phase2" / "null" / n, "null", full, n, spec(n)) for n in ("INC-L", "INC-F")]
     fk = "FINAL" if final["name"] != "CH-0" else "CH-0"
     for s, x in STRESS.items():
-        jobs.append((root / "phase2" / K / f"{fk} {s}", K, full, f"{final['name']} ({s})", {**final["spec"], "exec": {**final["spec"]["exec"], **x}}))
+        jobs.append((root / "phase2" / data_folder / f"{fk} {s}", K, full, f"{final['name']} ({s})", {**final["spec"], "exec": {**final["spec"]["exec"], **x}}))
     with ProcessPoolExecutor(workers) as ex:
         out = list(ex.map(run_variant, jobs))
     r2 = {(r["data"], r["variant"]): r for r in out}
