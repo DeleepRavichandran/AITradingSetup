@@ -2321,7 +2321,7 @@ def create_app() -> FastAPI:
         acc = Path(meta["root"])
         from nseql.screening import failure as F
         sess = F._sessions(acc) if (acc / "screening.sqlite").exists() else []
-        dq = rca_doc.data_quality(acc, sess[-1]) if sess else None
+        dq = rca_doc.data_quality(acc, sess[-1], screening_only=True) if sess else None
         return acc, ({**dq, "day": sess[-1]} if dq else None)
 
     def _failure_enforce(rep: dict) -> list[str]:
@@ -2367,7 +2367,7 @@ def create_app() -> FastAPI:
         active = rep.get("suspension", {}).get("active", [])
         for s_ in fr["suspended"]:
             s_["recovery"] = F.recovery_check(s_["level"], s_["target"], suspended_at=s_["since"],
-                                              data={"refused_suspect": (dq or {}).get("suspect", 1), "catch_up_share": ((dq or {}).get("catch_up", 0) / max((dq or {}).get("minutes", 0) or 1, 1)) if dq else 1},
+                                              data=F.recovery_data(dq, s_["since"]),
                                               reconciliation={"ok": bool(recon.get("ok")), "detail": f"cash differs from fills by Rs {recon.get('difference_inr')}"},
                                               revalidations=revals, integrity_active=active)
         out = clean({"started": True, "criteria": F.FAILURE_CRITERIA, "criteria_hash": F.criteria_hash(), **fr})
@@ -2716,8 +2716,9 @@ def create_app() -> FastAPI:
             from nseql.screening import failure as F
             from nseql.screening import integrity as I
             open_ = [x for x in F.state(I.Ledger(st.exp_dir))["suspended"] if x["level"] in ("portfolio", "system")]
-        except Exception:           # noqa: BLE001 - no ledger yet
-            open_ = []
+        except Exception as exc:
+            reg.audit(body.operator, "KILL_SWITCH_RESET_DENIED", reason="failure ledger unavailable")
+            raise HTTPException(503, "Cannot verify active suspensions. Check the failure ledger before resetting.") from exc
         if open_:
             reg.audit(body.operator, "KILL_SWITCH_RESET_DENIED", reason="open failure-protocol halt")
             raise HTTPException(403, f"open {open_[0]['level']} halt ({open_[0]['condition']}): complete the recovery protocol "
