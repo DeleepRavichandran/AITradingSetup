@@ -126,3 +126,27 @@ def test_evaluate_records_suspensions_from_prospective_evidence_only(tmp_path):
     assert all(d["prospective_round_trips"] == 0 for d in r["dossiers"])              # everything recorded predates the freeze
     assert not any(c["breached"] for c in r["system"]) and r["new_suspensions"] == [] # 53% catch-up, but before the freeze
     assert Ledger(tmp_path / "exp").entries("failure_criteria")
+
+
+def test_recovery_requires_new_processed_minutes(tmp_path):
+    import sqlite3
+    from nseql.screening.rca_doc import data_quality
+
+    root = tmp_path / "paper #1"
+    root.mkdir()
+    db = sqlite3.connect(root / "screening.sqlite")
+    db.executescript("""
+        CREATE TABLE cycles(minute TEXT, mode TEXT, lag_s REAL, status TEXT);
+        CREATE TABLE events(ts TEXT, late INTEGER, symbol TEXT);
+        INSERT INTO cycles VALUES ('2026-12-07T09:46:00','warmup',0,'processed'),
+          ('2026-12-07T09:47:00','catch-up',75,'processed'),
+          ('2026-12-07T09:51:00','live',0,'no_data');
+    """)
+    db.close()
+    dq = data_quality(root, "2026-12-07", screening_only=True)
+    assert dq["minutes"] == dq["catch_up"] == 1
+    halt = "2026-12-07T09:49:45"
+    assert F.recovery_data(dq, halt) == {}
+    assert F.recovery_data(dict(dq, minutes=0), halt) == {}
+    later = dict(dq, last_processed="2026-12-07T10:10:00", minutes=20)
+    assert F.recovery_data(later, halt) == {"refused_suspect": 0, "catch_up_share": 0.05}
