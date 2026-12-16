@@ -14,7 +14,9 @@ jobs:
       - uses: actions/setup-python@v5
         with: { python-version: "3.13", cache: pip }
       - run: pip install -e ".[dev]"
-      - run: pytest -q tests/screening/test_after_cost.py tests/screening/test_edge_check.py
+      - run: >-
+          pytest -ra tests/screening/test_after_cost.py tests/screening/test_edge_check.py
+          tests/screening/test_carry.py tests/screening/test_paper_fill_recovery.py
   python:
     runs-on: ubuntu-latest
     steps:
@@ -25,7 +27,36 @@ jobs:
       # the strategy sandbox needs user namespaces; Ubuntu runners restrict them by default
       - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - run: ruff check services packages agents scripts --select E9,F63,F7,F82
-      - run: pytest -q
+      - run: pytest -ra --durations=10 --ignore=tests/screening
+  screening:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.13", cache: pip }
+      - run: pip install -e ".[dev]"
+      - name: Run screening tests by module
+        env:
+          SHARD: ${{ matrix.shard }}
+          SHARDS: ${{ strategy.job-total }}
+        shell: python
+        run: |
+          from pathlib import Path
+          import os
+          import subprocess
+          import sys
+
+          # Keep module-scoped fixtures together and include new test modules automatically.
+          modules = sorted(str(p) for p in Path("tests/screening").rglob("*.py")
+                           if p.name.startswith("test_") or p.name.endswith("_test.py"))
+          selected = modules[int(os.environ["SHARD"])::int(os.environ["SHARDS"])]
+          if not selected:
+              raise SystemExit("Empty screening shard")
+          subprocess.run([sys.executable, "-m", "pytest", "-ra", "--durations=10", *selected], check=True)
   web:
     runs-on: ubuntu-latest
     defaults: { run: { working-directory: apps/web } }
