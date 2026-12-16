@@ -75,6 +75,22 @@ before(async () => {
 after(async () => { await browser?.close(); server?.kill(); });
 
 describe("Paper exit recovery", () => {
+  test("missing risk data cannot clear a halt or imply remaining daily budget", async () => {
+    for (const halt of [true, false]) {
+      const { page, ctx } = await open("/", { override: {
+        "/platform/status": fx => ({ ...fx["/platform/status"](), kill_switch: { engaged: halt, reason: "paper test halt" } }),
+        "/today": () => ({ status: 503, json: { detail: "temporarily unavailable" } }),
+        "/radar": "hang",
+      } });
+      try {
+        await page.getByText(/Some API requests failed/).waitFor({ timeout: 8000 });
+        await page.getByTestId("mc-risk").filter({ hasText: halt ? "Halted" : "Status unknown" }).waitFor({ timeout: 8000 });
+        if (halt) await page.getByTestId("mc-halt").getByText("Review halt").waitFor();
+        assert.equal(await page.getByText("within limit", { exact: true }).count(), 0);
+      } finally { await ctx.close(); }
+    }
+  });
+
   test("paper monitor separates fresh, stale, paused and unverified sessions", async () => {
     for (const [extra, expected] of [
       [{}, "Recent bars · verified source"],
