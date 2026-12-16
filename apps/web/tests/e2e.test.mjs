@@ -75,6 +75,45 @@ before(async () => {
 after(async () => { await browser?.close(); server?.kill(); });
 
 describe("Paper exit recovery", () => {
+  test("missing risk data cannot clear a halt or imply remaining daily budget", async () => {
+    for (const halt of [true, false]) {
+      const { page, ctx } = await open("/", { override: {
+        "/platform/status": fx => ({ ...fx["/platform/status"](), kill_switch: { engaged: halt, reason: "paper test halt" } }),
+        "/today": () => ({ status: 503, json: { detail: "temporarily unavailable" } }),
+        "/radar": "hang",
+      } });
+      try {
+        await page.getByText(/Some API requests failed/).waitFor({ timeout: 8000 });
+        await page.getByTestId("mc-risk").filter({ hasText: halt ? "Halted" : "Status unknown" }).waitFor({ timeout: 8000 });
+        if (halt) await page.getByTestId("mc-halt").getByText("Review halt").waitFor();
+        assert.equal(await page.getByText("within limit", { exact: true }).count(), 0);
+      } finally { await ctx.close(); }
+    }
+  });
+
+  test("paper monitor separates fresh, stale, paused and unverified sessions", async () => {
+    for (const [extra, expected] of [
+      [{}, "Recent bars · verified source"],
+      [{ stale: true, freshness_seconds: 300 }, "Stale prices"],
+      [{ verified: false, kind: "live_unverified" }, "Recent bars · source unverified"],
+      [{ market_open: false }, "Outside market hours"],
+      [{ pause: true }, "Paper orders paused"],
+    ]) {
+      const { page, ctx, errors } = await open("/screening", { viewport: { width: 390, height: 800 }, override: {
+        "/screening/status": fx => ({ ...fx["/screening/status"](), mode: "live", running: true, feed: "Angel One",
+          live: { state: "running", account: "paper-test" }, paper_orders_enabled: !extra.pause,
+          data_source: { ...SOURCE, kind: "live_verified", label: "Angel One", synthetic: false, live: true,
+            verified: true, market_open: true, freshness_seconds: 30, stale: false, ...extra } }),
+      } });
+      try {
+        const card = page.getByTestId("paper-session");
+        await card.getByText(expected, { exact: true }).waitFor({ timeout: 8000 });
+        assert.match(await card.innerText(), /paper-test/);
+        assert.deepEqual(errors, []);
+      } finally { await ctx.close(); }
+    }
+  });
+
   test("shows outstanding quantities from the durable ledger on reload", async () => {
     const { page, ctx } = await open("/screening", { override: {
       "/screening/status": fx => ({ ...fx["/screening/status"](), pending_exits: [
@@ -83,6 +122,7 @@ describe("Paper exit recovery", () => {
       ] }),
     } });
     try {
+      await page.getByTestId("paper-session").getByText("No live price feed for this run").waitFor();
       await page.getByText("Paper exits awaiting a fill").waitFor();
       await page.reload();
       await page.getByText("TCS · 3 shares · requested 2026-12-03 15:15:00 IST").waitFor();

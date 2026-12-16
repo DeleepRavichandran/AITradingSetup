@@ -10,6 +10,7 @@ import numpy as np
 import pandas as pd
 import pytest
 from nseql.data.adapters import angelone as A
+from nseql.instruments.calendar import TradingCalendar
 from nseql.screening.feeds import BrokerMinutePoller, warm_up
 from nseql.screening.scheduler import MinuteScheduler
 from nseql.screening.synthetic import minute_stream
@@ -262,7 +263,9 @@ def test_unattended_api_start_with_angel_one(data_dir, tmp_path, monkeypatch):
     from nseql.screening.scheduler import MinuteScheduler
     from nseql.screening.synthetic import minute_stream as syn_stream, symbols as syn_symbols
     prev_root = tmp_path / "exp" / "screening" / "live_angelone_100000_r2"
-    ps = MinuteScheduler(prev_root, syn_symbols(4), portfolio=PortfolioRules(capital=100_000))
+    # This synthetic predecessor trades through the close and must be flat before migration.
+    cal = TradingCalendar(closing_auction_symbols={date(2026, 11, 16): set()})
+    ps = MinuteScheduler(prev_root, syn_symbols(4), portfolio=PortfolioRules(capital=100_000), calendar=cal)
     for ts, bars in syn_stream(4, ["2026-11-16"], seed=5):
         ps.ingest(bars)
         ps.run_cycle(ts + pd.Timedelta(seconds=6))

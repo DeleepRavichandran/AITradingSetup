@@ -8,6 +8,39 @@ import { inr, num, post, useApi, useJob } from "@/lib/api";
 const HORIZONS = [["", "All"], ["intraday", "Intraday"], ["swing", "Swing"]] as const;
 const PAGE = 50;
 
+function PaperSession({ s, failed }: { s: any; failed: boolean }) {
+  const [expired, setExpired] = useState(false);
+  useEffect(() => {
+    setExpired(false);
+    const timeout = setTimeout(() => setExpired(true), 30000);
+    return () => clearTimeout(timeout);
+  }, [s]);
+  const d = s.data_source;
+  const age = d?.freshness_seconds;
+  const message =
+    failed || expired ? "Status unavailable. Last known values may be out of date." :
+    s.live_trading !== false ? "Paper mode unconfirmed" :
+    s.mode !== "live" || d?.synthetic || !d?.live ? "No live price feed for this run" :
+    !s.running || s.live?.state !== "running" ? "Paper engine stopped or starting" :
+    s.paper_orders_enabled !== true ? "Paper orders paused" :
+    d.market_open === false ? "Outside market hours" :
+    d.market_open !== true || !s.watermark || !Number.isFinite(age) || age < 0 ? "Waiting for current market data" :
+    d.stale !== false || age > 180 ? "Stale prices" :
+    Object.keys(s.feed_errors ?? {}).length ? "Feed errors on some symbols" :
+    d.kind !== "live_verified" || !d.verified ? "Recent bars · source unverified" :
+    "Recent bars · verified source";
+  const current = message === "Recent bars · verified source";
+  return <Banner tone={current ? "good" : "warn"}>
+    <div data-testid="paper-session" style={{ overflowWrap: "anywhere" }}>
+      <strong>{message}</strong>
+      <div>Simulated orders · {s.feed || "No feed"} · Last processed bar {s.watermark ? s.watermark.slice(0, 19).replace("T", " ") + " IST" : "unknown"}
+        {!failed && !expired && Number.isFinite(age) && age >= 0 ? ` · ${Math.round(age)}s old at last check` : ""}</div>
+      {s.mode === "live" && <div>Paper account {s.live?.account || "unknown"} · Equity {inr(s.portfolio?.equity_inr, 2)}
+        {" · "}Pending exits {s.pending_exits?.length ?? "unknown"}</div>}
+    </div>
+  </Banner>;
+}
+
 function Pager({ total, offset, set }: { total: number; offset: number; set: (o: number) => void }) {
   return (
     <div style={{ display: "flex", gap: 8, alignItems: "center", marginTop: 8 }}>
@@ -75,7 +108,7 @@ function Screening() {
       {s && !started && <Banner>No screening run yet. Run a replay of stored 1-minute bars, or set up Angel One for live 1-minute data (the Angel One adapter is mock-tested and not yet verified against the real service).{s.live?.state === "error" ? ` Live start failed: ${s.live.error}` : ""}{s.outdated_run ? ` ${s.outdated_run}` : ""}</Banner>}
       {started && <>
         <DataSource d={s.data_source} />
-        <Banner tone="info">Live trading is off; every order on this page is simulated. Feed: {s.feed}{s.feed_status ? ` (${s.feed_status})` : ""}.</Banner>
+        <PaperSession s={s} failed={!!status.error} />
         {s.pending_exits?.length > 0 && <Banner tone="warn"><strong>Paper exits awaiting a fill</strong>
           <ul>{s.pending_exits.map((x: {config_id: string; symbol: string; remaining_qty: number | null; decided_at: string}) =>
             <li key={x.config_id}>{x.symbol}{x.remaining_qty != null ? ` · ${x.remaining_qty} shares` : ""} · requested {x.decided_at.replace("T", " ")} IST</li>)}</ul>

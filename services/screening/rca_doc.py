@@ -218,17 +218,21 @@ def weekly(exp_dir: Path, day: str) -> tuple[str, str]:
     return "\n".join(L), label
 
 
-def data_quality(account: Path, day: str) -> dict | None:
+def data_quality(account: Path, day: str, *, screening_only: bool = False) -> dict | None:
     """What the feed delivered and how late the decisions were, from the account's own store (2026-11-27: 354 late
     candles and 163 catch-up minutes made Friday a data day as much as a trading day, and the RCA did not say so)."""
     import sqlite3
     db = Path(account) / "screening.sqlite"
     if not db.exists():
         return None
-    con = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
+    con = sqlite3.connect(db.resolve().as_uri() + "?mode=ro", uri=True)
     try:
         nxt = (date.fromisoformat(day) + timedelta(days=1)).isoformat()
-        cyc = con.execute("SELECT mode, lag_s FROM cycles WHERE status='processed' AND minute >= ? AND minute < ?", (day, nxt)).fetchall()
+        query = "SELECT mode, lag_s, minute FROM cycles WHERE status='processed' AND minute >= ? AND minute < ?"
+        if screening_only:
+            query += " AND mode != 'warmup'"
+        records = con.execute(query, (day, nxt)).fetchall()
+        cyc = [(mode, lag) for mode, lag, _ in records]
         try:                                   # catch-up minutes decided together in a burst (> 5 at once) = an outage backlog
             burst = con.execute("SELECT COALESCE(SUM(n),0) FROM (SELECT COUNT(*) n FROM cycles WHERE status='processed' AND mode='catch-up' "
                                 "AND minute >= ? AND minute < ? AND decided_at IS NOT NULL GROUP BY substr(decided_at,1,19) HAVING n > 5)",
@@ -248,7 +252,7 @@ def data_quality(account: Path, day: str) -> dict | None:
     lags = sorted(l for _, l in cyc if l is not None)
     syms = ev[2] or 0
     cu = sum(1 for m, _ in cyc if m == "catch-up")
-    return {"minutes": len(cyc), "catch_up": cu, "outage_backlog": int(burst), "late_data": cu - int(burst),
+    return {"last_processed": max((row[2] for row in records), default=None), "minutes": len(cyc), "catch_up": cu, "outage_backlog": int(burst), "late_data": cu - int(burst),
             "lag_p50_s": lags[len(lags) // 2] if lags else None, "lag_max_s": lags[-1] if lags else None,
             "bars": ev[0], "late_bars": int(ev[1] or 0), "symbols": syms, "missing_bars": max(0, syms * 375 - (ev[0] or 0)),
             "quarantined": int(q[0] or 0), "suspect": int(q[1] or 0), "quarantine_from": (q[2] or "")[11:16], "quarantine_to": (q[3] or "")[11:16]}

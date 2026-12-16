@@ -1,9 +1,11 @@
 """Carrying a live paper account's money and track record into a new rules version (no fresh start)."""
 import json
+from datetime import date
 
 import numpy as np
 import pandas as pd
 import pytest
+from nseql.instruments.calendar import TradingCalendar
 from nseql.screening.carry import CarryError, apply_evidence, carry_state, find_previous, series
 from nseql.screening.execution import PortfolioRules
 from nseql.screening.scheduler import MinuteScheduler
@@ -12,11 +14,17 @@ from nseql.screening.synthetic import minute_stream, symbols
 DAY = "2026-11-16"
 
 
+def _continuous_scheduler(root, capital):
+    # Only the synthetic stocks in these transfer scenarios trade through the close.
+    calendar = TradingCalendar(closing_auction_symbols={date(2026, 11, 16): set(), date(2026, 11, 17): set()})
+    return MinuteScheduler(root, symbols(8), portfolio=PortfolioRules(capital=capital), calendar=calendar)
+
+
 @pytest.fixture(scope="module")
 def prev(tmp_path_factory):
     base = tmp_path_factory.mktemp("screening")
     root = base / "live_angelone_100000_r2"
-    sch = MinuteScheduler(root, symbols(8), portfolio=PortfolioRules(capital=100_000))
+    sch = _continuous_scheduler(root, 100_000)
     for ts, bars in minute_stream(8, [DAY], seed=5):
         sch.ingest(bars)
         sch.run_cycle(ts + pd.Timedelta(seconds=6))
@@ -66,14 +74,14 @@ def test_three_successive_accounts_keep_all_inherited_evidence(tmp_path):
     base = tmp_path / "screening"
     days = ["2026-11-16", "2026-11-17"]
     a_root = base / "live_angelone_100000_r2"
-    a = MinuteScheduler(a_root, symbols(8), portfolio=PortfolioRules(capital=100_000))
+    a = _continuous_scheduler(a_root, 100_000)
     for ts, bars in minute_stream(8, days[:1], seed=5):
         a.ingest(bars)
         a.run_cycle(ts + pd.Timedelta(seconds=6))
     (a_root / "live.json").write_text(json.dumps({"capital": 100_000}))
     ca = carry_state(a_root)
     b_root = base / "live_angelone_100000_r2_v11"
-    b = MinuteScheduler(b_root, symbols(8), portfolio=PortfolioRules(capital=ca["cash_inr"]))
+    b = _continuous_scheduler(b_root, ca["cash_inr"])
     apply_evidence(b, ca["evidence"])
     save_inherited(b_root, ca)
     (b_root / "live.json").write_text(json.dumps({"capital": 100_000, "original_capital": 100_000}))
@@ -92,13 +100,13 @@ def test_account_migrated_before_the_fix_rebuilds_inherited_evidence(tmp_path):
     """An account created before inherited evidence was stored only names its source in live.json (carried_from)."""
     base = tmp_path / "screening"
     a_root = base / "live_angelone_100000_r2"
-    a = MinuteScheduler(a_root, symbols(8), portfolio=PortfolioRules(capital=100_000))
+    a = _continuous_scheduler(a_root, 100_000)
     for ts, bars in minute_stream(8, ["2026-11-16"], seed=5):
         a.ingest(bars)
         a.run_cycle(ts + pd.Timedelta(seconds=6))
     (a_root / "live.json").write_text(json.dumps({"capital": 100_000}))
     ca = carry_state(a_root)
     b_root = base / "live_angelone_100000_r2_v12"
-    b = MinuteScheduler(b_root, symbols(8), portfolio=PortfolioRules(capital=ca["cash_inr"]))
+    b = _continuous_scheduler(b_root, ca["cash_inr"])
     (b_root / "live.json").write_text(json.dumps({"capital": 100_000, "start_cash": ca["cash_inr"], "carried_from": {"from_account": a_root.name}}))
     assert carry_state(b_root)["round_trips"] == ca["round_trips"]      # B never traded; A's record is not lost

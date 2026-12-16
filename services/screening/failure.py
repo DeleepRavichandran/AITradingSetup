@@ -323,6 +323,16 @@ def invalidate(ledger, target: str, detail: str) -> None:
         ledger.append("failure_invalidation", target, {"target": target, "detail": detail, "criteria_version": VERSION})
 
 
+def recovery_data(dq: dict | None, suspended_at: str) -> dict:
+    """Require a processed minute after the halt before the feed can count as recovered."""
+    if not dq or not dq.get("minutes") or not dq.get("last_processed"):
+        return {}
+    # Both the ledger and the cycle store use local ISO timestamps.
+    if dq["last_processed"][:19].replace(" ", "T") <= suspended_at[:19].replace(" ", "T"):
+        return {}
+    return {"refused_suspect": dq.get("suspect", 1), "catch_up_share": dq["catch_up"] / dq["minutes"]}
+
+
 def recovery_check(level: str, target: str, *, suspended_at: str, data: dict, reconciliation: dict, revalidations: list[dict],
                    integrity_active: list) -> list[dict]:
     """The checklist that must pass before a resumption. Time passing is not on it."""
@@ -330,7 +340,7 @@ def recovery_check(level: str, target: str, *, suspended_at: str, data: dict, re
     checks = [
         {"check": "data integrity restored", "passed": bool(data.get("refused_suspect", 1) == 0 and data.get("catch_up_share", 1) < 0.20),
          "detail": f"last session: {data.get('refused_suspect', '?')} suspicious candles, {data.get('catch_up_share', 1):.0%} catch-up"
-         if isinstance(data.get("catch_up_share"), (int, float)) else "no session data"},
+         if isinstance(data.get("catch_up_share"), (int, float)) else "no processed session data after the halt"},
         {"check": "financial reconciliation", "passed": bool(reconciliation.get("ok")), "detail": reconciliation.get("detail", "")},
         {"check": "revalidation after the suspension",
          "passed": bool(reval) if level == "strategy" else not integrity_active,
@@ -445,6 +455,8 @@ def evaluate(account, ledger, *, integrity_report: dict | None = None, data_qual
               {"id": "E2_ledger", "text": FAILURE_CRITERIA["system"]["E2_ledger"]["text"], "breached": "S2" in active},
               {"id": "E3_financial_record", "text": FAILURE_CRITERIA["system"]["E3_financial_record"]["text"], "breached": "S5" in active},
               {"id": "E4_data_integrity", "text": scrit["text"], "value": {"catch_up_share": round(cu, 3), "refused": refused,
+                         "session": (data_quality or {}).get("day"), "minutes": (data_quality or {}).get("minutes"),
+                         "catch_up": (data_quality or {}).get("catch_up"),
                          "of_which_outage_backlog": (data_quality or {}).get("outage_backlog"), "of_which_late_data": (data_quality or {}).get("late_data")},
                "session": (data_quality or {}).get("day"),
                "breached": bool(data_quality) and bool(frozen_at) and (data_quality or {}).get("day", "") > frozen_at[:10]   # prospective only

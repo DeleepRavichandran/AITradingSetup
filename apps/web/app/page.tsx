@@ -64,7 +64,11 @@ export default function MissionControl() {
   const loss = lim?.usage?.find((u: any) => u.name === "Daily loss");
   const trades = lim?.usage?.find((u: any) => u.name === "New trades today");
   const rows = (r?.rows || []).filter((x: any) => filter === "all" || x.state === filter);
-  const blocked: string[] = lim?.blocked || [];
+  const halted = s?.kill_switch?.engaged === true || d?.kill_switch === true;
+  const unavailable = !!(ps.error || t.error || rd.error) || s?.kill_switch?.engaged !== false ||
+    !d?.started || !Array.isArray(lim?.blocked);
+  const blocked: string[] = halted ? ["Kill switch engaged"] : unavailable ? [] : lim.blocked;
+  const riskLabel = halted ? "Halted" : unavailable ? "Status unknown" : blocked.length ? "Buys blocked" : "Clear";
   const weakest = ig.data?.weaknesses?.[0];
 
   return (
@@ -72,10 +76,16 @@ export default function MissionControl() {
       <div className="vhead">
         <div><h1>Mission Control</h1><p>Paper account, market coverage and recent decisions.</p></div>
         <div className="row" style={{ alignItems: "center" }}>
-          <Tag tone={st.tone === "good" ? "ok" : st.tone === "crit" ? "no" : st.tone === "warn" ? "wait" : "info"} testid="mc-state">{st.label}</Tag>
+          <Tag tone={halted ? "no" : st.tone === "good" ? "ok" : st.tone === "crit" ? "no" : st.tone === "warn" ? "wait" : "info"} testid="mc-state">{halted ? "Halted" : st.label}</Tag>
         </div>
       </div>
 
+      {halted && <div className="banner crit" data-testid="mc-halt" role="alert">
+        <b>Paper trading halted</b> · {s?.kill_switch?.reason || "Kill switch engaged"} · <Link href="/risk">Review halt</Link>
+      </div>}
+      {(ps.error || t.error || rd.error) && <div className="banner warn" role="status">
+        Some API requests failed. Displayed values may be from an earlier update.
+      </div>}
       <div className="mstrip" data-testid="market-strip">
         <div><div className="l">Session</div><strong className={s?.market?.open ? "up" : ""}>{s ? `Market ${s.market.state}` : "—"}</strong>
           <span className="s">{s?.market?.ist_time ? String(s.market.ist_time).slice(11, 16) + " IST" : ""}</span></div>
@@ -99,7 +109,7 @@ export default function MissionControl() {
         <div className="vm"><div className="l">Capital deployed</div><div className="n">{a?.exposure != null ? <>{(a.exposure * 100).toFixed(1)}<small>%</small></> : "—"}</div>
           <div className="f">{a ? `${inr(a.cash_free)} free cash` : ""}</div></div>
         <div className="vm"><div className="l">Daily loss budget</div><div className="n">{loss ? <>{pct(loss.used, 1)}<small> / {pct(loss.limit, 0)}</small></> : "—"}</div>
-          <div className="f">{trades ? `${trades.used} of ${trades.limit} new trades used` : a?.halted_today ? "limit reached: no new buys today" : "within limit"}</div></div>
+          <div className="f">{halted ? "Paper orders paused" : unavailable ? "Limit status unknown" : trades ? `${trades.used} of ${trades.limit} new trades used` : a?.halted_today ? "limit reached: no new buys today" : loss && loss.used < loss.limit ? "within limit" : "Check risk limits"}</div></div>
       </div>
 
       <div className="vwork">
@@ -115,15 +125,15 @@ export default function MissionControl() {
         <div className="vcol">
           <section className="vp" aria-labelledby="stream-h">
             <div className="h"><div><h2 id="stream-h">Decision stream</h2><div className="sub2">What the bot did and why, as recorded</div></div></div>
-            <div className={`statusline ${blocked.length ? "warn" : ""}`}><i /><b>{blocked.length ? `New buys blocked · ${blocked[0]}` : d?.bot?.message || "Waiting for the lab…"}</b></div>
+            <div className={`statusline ${blocked.length || unavailable ? "warn" : ""}`}><i /><b>{blocked.length ? `New buys blocked · ${blocked[0]}` : unavailable ? "Waiting for current risk data" : d?.bot?.message || "Waiting for the lab…"}</b></div>
             <Stream events={dc.data?.events || []} />
             <div className="ft"><span>{dc.data?.day || ""}</span><Link href="/screening">Every decision in the ledger</Link></div>
           </section>
           <section className="vp" aria-labelledby="risk-h">
             <div className="h"><div><h2 id="risk-h">Risk &amp; execution</h2><div className="sub2">The account's approved limits; agents cannot change them</div></div>
-              <Tag tone={blocked.length ? "wait" : "ok"}>{blocked.length ? "Buys blocked" : "Clear"}</Tag></div>
+              <Tag testid="mc-risk" tone={halted ? "no" : unavailable || blocked.length ? "wait" : "ok"}>{riskLabel}</Tag></div>
             <div className="b"><Usage usage={lim?.usage} /></div>
-            <div className="ft"><span>Real-money order routing <b className={s?.live_trading_enabled ? "down" : ""}>{s?.live_trading_enabled ? "FLAG ON" : "disabled"}</b></span><Link href="/risk">Risk detail</Link></div>
+            <div className="ft"><span>Real-money order routing <b className={s?.live_trading_enabled ? "down" : ""}>{ps.error || !s ? "unknown" : s.live_trading_enabled ? "FLAG ON" : "disabled"}</b></span><Link href="/risk">Risk detail</Link></div>
           </section>
           <div className="insight" data-testid="research-brief"><span className="g" aria-hidden="true">✳</span><div>
             <div className="l">Evidence integrity</div>

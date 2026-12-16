@@ -6,6 +6,7 @@ import httpx
 import pytest
 
 from nseql.data import connectors as C
+from nseql.data import evidence
 from nseql.data.evidence import EvidenceError, EvidenceStore, Fetcher, Source, Unauthorized, earnings_surprise
 
 FX = Path(__file__).parent.parent / "fixtures" / "evidence"
@@ -105,7 +106,10 @@ def test_rate_limits_and_outages_create_no_data_and_are_logged(store):
     assert h["ecb_exr"]["last_success"] is None
 
 
-def test_real_ecb_and_treasury_answers_parse_and_ingest(store):
+def test_real_ecb_and_treasury_answers_parse_and_ingest(store, monkeypatch):
+    # Replay the capture date so the as-of checks are independent of the wall clock.
+    monkeypatch.setattr(evidence, "_now", lambda: "2026-12-01T18:00:00Z")
+    monkeypatch.setattr(C, "_now", evidence._now)
     store.authorize("ecb_exr", True, operator="test operator")
     store.authorize("ust_yields", True, operator="test operator")
     ecb = (FX / "ecb_exr_inr_2026-12-01.csv").read_bytes()
@@ -113,7 +117,9 @@ def test_real_ecb_and_treasury_answers_parse_and_ingest(store):
     fake = Fake([httpx.Response(200, content=ecb), httpx.Response(200, content=ecb), httpx.Response(200, content=ust)])
     res = C.sync_authorized(store, Fetcher(store, client=fake, sleep=lambda s: None))
     assert res[0]["status"] == "ok" and res[0]["new_or_revised"] == 5 and res[1]["new_or_revised"] == 5 * 14
+    assert store.as_of("UST 10 Yr", "par yield", "2026-12-01T17:59:59Z") == []
     y10 = store.as_of("UST 10 Yr", "par yield", "2026-12-02T00:00:00Z")
+    assert y10[-1]["first_seen_at"] == "2026-12-01T18:00:00Z"
     assert y10[-1]["period_end"] == "2026-11-30" and y10[-1]["value"] == 4.93 and y10[-1]["unit"] == "percent"
     assert "not an executable quote" in store.as_of("INR/EUR", "ECB reference rate", "2099-01-01T00:00:00Z")[0]["limitations"]
 

@@ -52,6 +52,15 @@ class BrokerageProfile:
     opt_flat: float = 20.0              # rupees per executed order
     dp_charge_per_sell: float = 15.34   # depository charge per scrip per delivery-sell day (incl. GST)
 
+    eq_min: float = 0.0                 # rupees per executed equity order, including all partial fills
+
+    @staticmethod
+    def angel_equity() -> "BrokerageProfile":
+        """Standard Angel One cash equity scenario. Confirm the actual plan before comparing to contract notes."""
+        return BrokerageProfile(name="angel-equity", eq_delivery_pct=0.001, eq_delivery_cap=20.0,
+                                eq_intraday_pct=0.001, eq_intraday_cap=20.0, eq_min=5.0,
+                                dp_charge_per_sell=23.60)
+
     @staticmethod
     def zero() -> "BrokerageProfile":
         return BrokerageProfile("zero", 0, 0, 0, 0, 0, 0, 0, 0)
@@ -110,11 +119,11 @@ class ChargeSchedule:
             return b.opt_flat if cum_value_rupees > 0 else 0.0
         if inst.is_future:
             return min(b.fut_pct * cum_value_rupees, b.fut_cap)
-        if product == "MIS":
-            return min(b.eq_intraday_pct * cum_value_rupees, b.eq_intraday_cap)
-        if b.eq_delivery_pct == 0:
+        if cum_value_rupees <= 0:
             return 0.0
-        v = b.eq_delivery_pct * cum_value_rupees
+        if product == "MIS":
+            return min(max(b.eq_min, b.eq_intraday_pct * cum_value_rupees), b.eq_intraday_cap)
+        v = max(b.eq_min, b.eq_delivery_pct * cum_value_rupees)
         return min(v, b.eq_delivery_cap) if b.eq_delivery_cap else v
 
     def compute(self, inst: Instrument, side: int, qty: int, price_paise: int, product: str, d: date,
