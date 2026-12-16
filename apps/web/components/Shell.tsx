@@ -89,7 +89,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
       <header className="strip" aria-label="Platform status">
         <span className="word">VEGA <span>/ NSE QUANT LAB</span></span>
         <div className="chips">
-        {ps.error && <span className="chip crit" data-testid="strip-conn"><i />✕ API offline</span>}
+        {ps.error && <span className="chip crit" data-testid="strip-conn"><i />✕ API unavailable{s ? ' · last known values' : ''}</span>}
         {!s && !ps.error && <span className="chip info" data-testid="strip-conn"><i />Connecting…</span>}
         {s && <>
           <span className={`chip ${s.live_trading_enabled ? "crit" : "paper"}`} data-testid="strip-mode"><i />{s.live_trading_enabled ? "▲ Live flag ON" : "◆ Paper mode · real orders off"}</span>
@@ -98,7 +98,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
             <i />{s.last_candle ? `Last candle ${String(s.last_candle).slice(11, 16)} IST ${String(s.last_candle).slice(8, 10)}/${String(s.last_candle).slice(5, 7)}` : "No candle processed"}</span>
           <span className={`chip ${k.q === "live" ? "good" : k.q === "synthetic" || k.q === "unverified" ? "warn" : "info"}`} title={ds?.label} data-testid="strip-data">
             <i />{k.q === "live" ? "✓ " : k.q === "synthetic" ? "◇ " : k.q === "unverified" ? "! " : ""}{ds?.label}</span>
-          <span className={`chip ${kill ? "crit" : "good"}`} data-testid="strip-kill"><i />{kill ? "■ Kill switch engaged" : "Kill switch clear"}</span>
+          <span className={`chip ${kill ? "crit" : ps.error || s.kill_switch?.engaged !== false ? "warn" : "good"}`} data-testid="strip-kill"><i />{kill ? "■ Kill switch engaged" : ps.error || s.kill_switch?.engaged !== false ? "Kill switch unknown" : "Kill switch clear"}</span>
           {s.modules.attention.length > 0 && <Link href="/command" className="chip warn"><i />! {s.modules.attention.length} module{s.modules.attention.length > 1 ? "s" : ""} need attention</Link>}
         </>}
         </div>
